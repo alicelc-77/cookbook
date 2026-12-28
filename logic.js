@@ -225,7 +225,7 @@ const DEFAULT_BOOKS = {
   friends: { name: "Dinner with friends", recipes: ["okonomiyaki", "agedashi-tofu", "cassoulet", "vegetarian-lasagnas", "paella-de-verduras", "pollo-mariposa", "roasted-cauliflower", "spicy-cucumber-salad"] },
   izakaya: { name: "Izakaya", recipes: ["agedashi-tofu", "okonomiyaki", "umeshu-cocktail", "grilled-eggplant-ponzu", "furikake"] },
 };
-const booksOf = (state) => Object.fromEntries(Object.entries({ ...DEFAULT_BOOKS, ...state.books }).filter(([, b]) => !b.deleted));
+const booksOf = (state) => Object.fromEntries(Object.entries({ ...(state.app.account?.fresh ? {} : DEFAULT_BOOKS), ...state.books }).filter(([, b]) => !b.deleted));
 function setBook(state, id, patch) {
   const s = copy(state);
   s.books[id] = { name: "", recipes: [], ...copy(DEFAULT_BOOKS[id] || {}), ...s.books[id], ...patch };

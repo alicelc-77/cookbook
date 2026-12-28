@@ -1,7 +1,9 @@
 {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const ICONS = { // Feather, the icon set on the Figma page, and a pot drawn to match
+const ICONS = {
+  dots: `<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>`, globe: `<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`, film: `<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>`,
+  logout: `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>`, // Feather, the icon set on the Figma page, and a pot drawn to match
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
@@ -88,7 +90,9 @@ const colourTag = (t) => { LOOK[t] = pickedColour(t) ? inkOf(pickedColour(t)) : 
 const dress = (g, t) => { if (g !== "theme" && !pickedColour(t)) return null; colourTag(t); return LOOK[t]; }; // null is the dashed outline
 const FOODS = [...new Set(RECIPES.flatMap((r) => [r.main, ...r.ingredients.map((i) => i.tag)]).filter(Boolean))];
 // Lays what was changed in the app over every recipe. Tags nobody chose are worked out again from the new content.
+const SEED = [...RECIPES]; // the recipes the first cook book came with. A new account starts without them.
 function applyChanges() {
+  const start = store.state.app.account?.fresh ? [] : SEED; if (RECIPES.includes(SEED[0]) !== !!start.length) RECIPES.splice(0, RECIPES.length, ...start, ...RECIPES.filter((r) => r.made));
   const added = Object.entries(store.state.user).filter(([, u]) => u.made && !u.binned); // recipes imported or written in the app
   for (const r of RECIPES.filter((x) => x.made && !added.some(([id]) => id === x.id))) RECIPES.splice(RECIPES.indexOf(r), 1);
   for (const [id] of added) if (!recipe(id)) RECIPES.push(rec({ id, title: "Untitled", source: "website", made: true, tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } }));
@@ -141,7 +145,7 @@ const crop = (id) => PRODUCE.find((p) => p.id === id);
 const recipesWith = (p) => RECIPES.filter((r) => { const c = cropsIn(r, PRODUCE); return c.main.includes(p) || c.lines.some((l) => l.includes(p)); });
 const placeField = () => `<form class="placef"><input class="field" id="city" maxlength="60" autocomplete="off" aria-label="Your city" aria-describedby="places" placeholder="Type your city" value="${esc(settings().place ? placeName(settings().place) : "")}"><div id="places" aria-live="polite"></div></form>`;
 
-const profile = () => ({ name: "Alice", me: "tall-purple", ...store.state.app.profile });
+const NOBODY = () => (store.state.app.account?.fresh ? "Me" : "Alice"), profile = () => ({ name: NOBODY(), me: "tall-purple", ...store.state.app.profile });
 const settings = () => ({ home: "change", ...store.state.app.settings });
 const diet = () => ({ ...DIET, ...store.state.app.diet });
 const faceSrc = () => `assets/me-${CHARACTERS.includes(profile().me) ? profile().me : "tall-purple"}.svg`;
@@ -245,20 +249,27 @@ function seasonLine(r) {
 const until = (mask, m) => { while (has(mask, m + 1)) m++; return m % 12; };
 const CREDIT = 'Seasons and tips: <a href="https://github.com/NunzioLangiulli/peak-season-database" target="_blank" rel="noopener">Peak Season Database</a> by Nunzio Langiulli, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, shortened, with data from <a href="https://www.eufic.org/en/explore-seasonal-fruit-and-vegetables-in-europe" target="_blank" rel="noopener">EUFIC</a>. Towns: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>, CC BY 4.0.';
 
+const blank = () => `<section class="blank"><img src="${faceSrc()}" alt=""><h2>Your cook book is empty</h2><p>Paste a link, take a picture or write a recipe yourself.</p><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button></section>`; // before the first recipe
+
 const pages = {
   home() {
     const row = ([id, b]) => `<section class="row"><div class="hd"><h2>${esc(b.name)}</h2>${badge(b.with)}<button class="round green" data-act="fill" data-id="${esc(id)}" aria-label="Add a recipe to ${esc(b.name)}">${icon("plus")}</button><a href="#book-${esc(id)}">See all</a></div>
       ${recipesIn(b).length ? `<div class="strip">${recipesIn(b).map(card).join("")}</div>` : "<p>No recipes in this cook book yet. Press + to add some.</p>"}</section>`;
     const now = place() ? inSeason(PRODUCE, place().country, thisMonth()).filter((x) => !x.m.year) : [], top = place() ? RECIPES.filter((r) => fit4(r).fits).sort(bySeason()).slice(0, 8) : [];
-    const season = place() ? `<section class="row first"><div class="hd"><h2>In season in ${esc(place().city || inPlace())}</h2><a href="#seasons"><span class="long">Seasonal calendar</span><span class="short1">Calendar</span></a></div><div class="tags line">${now.slice(0, 14).map(({ p }) => `<a class="veg" href="#season-${p.id}"><img src="assets/veg/${p.id}.webp" class="${tint(p.id)}" alt="">${p.name}</a>`).join("")}</div>${top.length ? `<div class="strip">${top.map(card).join("")}</div>` : ""}</section>`
-      : `<section class="ask1"><div><h2>What is in season near you?</h2><p>Type your city and seasonal recipes come first.</p></div>${placeField()}</section>`;
-    return `<div class="home">${season}<section class="row first"><div class="hd"><h2>Cook books</h2><button class="round green" data-act="newbook" aria-label="New cook book">${icon("plus")}</button><a href="#cookbooks">See all</a></div><div class="strip books">${shelf()}</div></section>
-      <div class="hd all"><h2>All recipes</h2><a href="#recipes">See all ${RECIPES.length}</a></div><div class="grid">${RECIPES.filter((r) => !top.includes(r)).sort(bySeason()).slice(0, 8).map(card).join("")}</div>
+    const season = place() ? `<section class="row seas"><div class="hd"><h2>In season in ${esc(place().city || inPlace())}</h2><a href="#seasons"><span class="long">Seasonal calendar</span><span class="short1">Calendar</span></a></div><div class="tags line">${now.slice(0, 14).map(({ p }) => `<a class="veg" href="#season-${p.id}"><img src="assets/veg/${p.id}.webp" class="${tint(p.id)}" alt="">${p.name}</a>`).join("")}</div>${top.length ? `<div class="strip">${top.map(card).join("")}</div>` : ""}</section>`
+      : `<section class="ask1 seas"><div><h2>What is in season near you?</h2><p>Type your city and seasonal recipes come first.</p></div>${placeField()}</section>`;
+    const friends = friendsOf(store.state), theirs = [0, 1, 2, 3, 4, 5].flatMap((i) => friends.map((f) => f.recipes[i] && { f, r: f.recipes[i] })).filter(Boolean).slice(0, 12); // a bit of everyone
+    const cooking = theirs.length ? `<section class="row first"><div class="hd"><h2>Friends have been cooking</h2><a href="#settings-friends"><span class="long">Your friends</span><span class="short1">Friends</span></a></div><div class="strip">${theirs.map(theirCard).join("")}</div>${friends.some((f) => f.example) ? exampleLine(friends.find((f) => f.example)) : ""}</section>`
+      : `<section class="row first"><div class="hd"><h2>Friends have been cooking</h2></div><div class="invite"><p>Add friends and family, and what they cook shows up here for you to try.</p><a class="btn" href="#settings-friends">${icon("plus")}Add someone</a></div></section>`;
+    return `<div class="home"><section class="row first"><div class="hd"><h2>Cook books</h2><button class="round green" data-act="newbook" aria-label="New cook book">${icon("plus")}</button><a href="#cookbooks">See all</a></div><div class="strip books">${shelf()}</div></section>
+      ${cooking}
+      ${RECIPES.length ? "" : blank()}
+      <div class="hd all"><h2>All recipes</h2><a href="#recipes">See all ${RECIPES.length}</a></div><div class="grid">${[...RECIPES].sort(bySeason()).slice(0, 8).map(card).join("")}</div>
       <div class="addbox"><img src="assets/cocktail.svg" alt=""><button data-act="add">${icon("upload")}Add a recipe to the cookbook</button></div>
-      ${Object.entries(booksOf(store.state)).map(row).join("")}</div>`;
+      ${Object.entries(booksOf(store.state)).map(row).join("")}${season}</div>`;
   },
   favourites() {
-    const favs = favourites();
+    const favs = favourites(); if (!RECIPES.length) return blank();
     return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#home">Browse recipes</a></div>`}`;
   },
   cookbooks() {
@@ -306,6 +317,7 @@ const pages = {
   // Laid out like the search page in Figma, with the panel working like Mob's: sorting on top, then plain
   // lists with a count, where the picked ones turn black.
   recipes() {
+    if (!RECIPES.length) return blank();
     const q = $("#q2").value, wide = innerWidth > 760, hits = findRecipes(RECIPES, q, view.filters, sorting() === "season" ? bySeason() : sorting(), store.state);
     const looking = !!(q.trim() || Object.values(view.filters).some((v) => v.length)), others = looking ? findTheirs(store.state, q, view.filters) : [], ex = others.find((x) => x.f.example);
     const seen = others.map(theirId).join(), arrived = seen !== view.seen; view.seen = seen; // they only move in when they are new, not on every letter
@@ -332,26 +344,25 @@ const pages = {
     const r = recipe(id), u = userOf(store.state, r), notes = notesOf(r, u), n = view.serves[id] || r.serves;
     const listed = inList(id), others = Object.keys(GROUPS).filter((g) => g !== "theme").flatMap((g) => (r.tags[g] || []).map((t) => [g, t])), mins = (n) => n < 90 ? `${n} mins` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60}` : ""}`;
     const facts = [...(minutes(r) == null ? [] : [[mins(+r.prep || 0), "to prepare"], ...(r.cook ? [[mins(+r.cook), "to cook"]] : [])]), ...(empty(r) ? [] : [[n, n === 1 ? "serving" : "servings"]])];
-    const planned = plannedFor(id);
+    const planned = plannedFor(id), L = tongueOf(r);
     return `<article class="recipe"><div class="topline"><a class="back" href="#home" data-act="back">${icon("left")}Back</a></div>
-      <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(r.title)}</h1>
-      <p class="by2"><a class="whom" href="#cook" title="${esc(profile().name)}'s cook books and favourites">${face()}<b>${esc(profile().name)}</b></a><span>from ${site(r)}</span></p>${r.intro ? `<p class="intro">${esc(r.intro)}</p>` : ""}
+      <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(L.t(r.title))}</h1>
+      <p class="by2"><a class="whom" href="#cook" title="${esc(profile().name)}'s cook books and favourites">${face()}<b>${esc(profile().name)}</b></a><span>from ${site(r)}</span></p>${r.intro ? `<p class="intro">${esc(L.t(r.intro))}</p>` : ""}
       <ul class="facts">${facts.map(([b, l]) => `<li><b>${b}</b>${l}</li>`).join("")}<li><a href="#recipe-${id}" data-act="tonotes"><b>${notes.length}</b>${notes.length === 1 ? "note" : "notes"}</a></li></ul>
       <div class="ias" role="group" aria-label="Recipe actions">${[
         ["plan", planned.length ? "calcheck" : "calendar", planned.length === 1 ? `Planned ${dayName(planned[0].day, { weekday: "short" })} ${planned[0].meal.toLowerCase()}` : planned.length ? `Planned ${planned.length} times` : "Plan this week", `aria-pressed="${!!planned.length}"`, planned.length ? "full" : "main"],
         ...(r.ingredients.length ? [["tolist", listed ? "check" : "cart", listed ? "Added to list" : "Add to list", `data-swap="1" aria-pressed="${listed}"`, listed ? "full" : ""]] : []),
         ["save", "bookmark", isSaved(id) ? "Saved" : "Save", "", isSaved(id) ? "full fillic" : ""],
         ["done", "pot", u.done ? "Cooked" : "Mark as cooked", `aria-pressed="${!!u.done}"`, u.done ? "full" : ""],
-        ...(empty(r) ? [] : [["print", "print", "Print", "", ""]]), ["send", "share", "Share", "", ""],
         ["edit", "edit", "Edit recipe", "", ""],
-      ].map(([act, ic, label, more, cls]) => `<button class="ia ${cls} ${view.opened === act ? "open" : ""}" data-act="${act}" data-id="${id}" ${more}>${icon(ic)}<span><b>${label}</b></span></button>`).join("")}</div>
+      ].map(([act, ic, label, more, cls]) => `<button class="ia ${cls} ${view.opened === act ? "open" : ""}" data-act="${act}" data-id="${id}" ${more}>${icon(ic)}<span><b>${label}</b></span></button>`).join("")}${dots3(id)}</div>
       <div class="rate"><span>${u.rating ? "Your rating" : "Rate it"}</span><div class="stars" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map((k) => `<button class="${k <= (u.rating || 0) ? "full" : ""}" data-act="rate" data-id="${id}" data-k="${k}" aria-label="${k} out of 5" aria-pressed="${k === u.rating}">${icon("star")}</button>`).join("")}</div>${empty(r) ? "" : dietSwitch()}</div>
       <div class="kind">${others.map(([g, t]) => `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}<button class="link" data-act="tags" data-id="${id}">Edit tags</button></div></div>
       ${pic(r)}</div>
       ${notes.some((x) => x.step == null) ? `<section class="whole" aria-label="Notes on the whole recipe">${notes.filter((x) => x.step == null).map(pin).join("")}</section>` : ""}
-      ${unsureBox(id)}${seasonLine(r)}${dietBox(r)}
-      ${empty(r) ? ((w) => `<section class="todo ${w[3] ? "busy" : ""}" ${w[3] ? 'aria-live="polite"' : ""}>${face()}<div><h2>${w[0]}</h2><p>${w[1]}</p>${w[2]}</div></section>`)(waiting(r)) : `<div class="cols"><section><h2>Ingredients</h2><div class="serves"><button data-act="serve" data-id="${id}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${id}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(asCooked(r), n).map((i) => `<li class="${i.was != null || i.added || i.light ? "chg" : ""}">${ingLine(i)}${i.instead ? ` <s>${esc(i.instead)}</s>` : i.was != null ? ` <s>${shownAmount(i.was, i.unit, r, n)}</s>` : i.added ? " <em>Added</em>" : ""}</li>`).join("")}</ul></section>
-      <section><h2>Directions</h2>${((on) => on.length ? `<div class="lighthow"><h3>Cook it lighter</h3><ul>${on.map((w) => `<li><b>${esc(cap(w.title))}.</b> ${esc(w.how)}</li>`).join("")}</ul></div>` : "")((cooked(r)?.lighter || []).filter((w) => w.on))}<ol class="steps">${r.steps.map((s, i) => `<li id="step-${i + 1}"><b>${i + 1}</b><div>${esc(s)}${notes.filter((x) => x.step === i).map(pin).join("")}<div><button class="addnote" data-act="note" data-id="${id}" data-step="${i}" aria-label="Add a note to step ${i + 1}">${icon("plus")}Note</button></div></div></li>`).join("")}</ol>${r.link || r.from ? `<p class="short">${r.got || r.made ? `From ${r.from || site(r)}` : r.changed ? `Changed by you. Original from ${r.from || site(r)}` : r.from ? `From ${r.from}` : `This is a short version of the recipe on ${site(r)}`}.${fetching.id === id ? " The full recipe is on its way." : ""}</p>` : ""}</section></div>`}
+      ${unsureBox(id)}${seasonLine(r)}${dietBox(r)}${L.bar(id)}
+      ${empty(r) ? ((w) => `<section class="todo ${w[3] ? "busy" : ""}" ${w[3] ? 'aria-live="polite"' : ""}>${face()}<div><h2>${w[0]}</h2><p>${w[1]}</p>${w[2]}</div></section>`)(waiting(r)) : `<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${id}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${id}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(asCooked(r), n).map((i) => `<li class="${i.was != null || i.added || i.light ? "chg" : ""} ${L.cls}">${ingLine(L.ing(i))}${i.instead ? ` <s>${esc(i.instead)}</s>` : i.was != null ? ` <s>${shownAmount(i.was, i.unit, r, n)}</s>` : i.added ? " <em>Added</em>" : ""}</li>`).join("")}</ul></section>
+      <section><h2>${esc(L.t("Directions"))}</h2>${((on) => on.length ? `<div class="lighthow"><h3>Cook it lighter</h3><ul>${on.map((w) => `<li><b>${esc(cap(w.title))}.</b> ${esc(w.how)}</li>`).join("")}</ul></div>` : "")((cooked(r)?.lighter || []).filter((w) => w.on))}<ol class="steps">${r.steps.map((s, i) => `<li id="step-${i + 1}" class="${L.cls}"><b>${i + 1}</b><div>${esc(L.t(s))}${notes.filter((x) => x.step === i).map((x) => pin({ ...x, text: L.t(x.text) })).join("")}<div><button class="addnote" data-act="note" data-id="${id}" data-step="${i}" aria-label="Add a note to step ${i + 1}">${icon("plus")}Note</button></div></div></li>`).join("")}</ol>${r.link || r.from ? `<p class="short">${r.got || r.made ? `From ${r.from || site(r)}` : r.changed ? `Changed by you. Original from ${r.from || site(r)}` : r.from ? `From ${r.from}` : `This is a short version of the recipe on ${site(r)}`}.${fetching.id === id ? " The full recipe is on its way." : ""}</p>` : ""}</section></div>`}
       <section class="notes"><h2>Notes</h2>${notes.length ? `<ul class="talk">${notes.map((x) => `<li><a href="#cook" aria-label="${esc(profile().name)}">${face()}</a><div><small><a href="#cook"><b>${esc(profile().name)}</b></a>${x.at ? ` · ${new Date(x.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""} · ${x.step == null ? "Whole recipe" : `<a href="#recipe-${id}" data-act="tostep" data-step="${+x.step + 1}">Step ${+x.step + 1}</a>`}</small><p>${esc(x.text)}</p></div><button class="round clear" data-act="note" data-id="${id}" data-note="${esc(x.id)}" aria-label="Edit note">${icon("edit")}</button></li>`).join("")}</ul>` : ""}
       <form class="write" data-id="${id}">${face()}<div><textarea id="note" data-id="${id}" aria-label="Write a note" placeholder="What would you change next time?">${esc(draft.get(id).text)}</textarea>${empty(r) ? '<div hidden id="where" data-v=""></div>' : `<p class="atp">Show it at</p>${where(r, "where", draft.get(id).step)}`}<button class="btn">Add note</button></div></form></section></article>`;
   },
@@ -408,16 +419,16 @@ const pages = {
   },
   // A friend's recipe is for reading. Everything else starts once it is added to your own.
   theirs(id) {
-    const x = friendRecipe(store.state, id), { f, r } = x, mine = myCopy(store.state, f, r), key = `theirs-${id}`, n = view.serves[key] || r.serves, mins = minutes(r);
+    const x = friendRecipe(store.state, id), { f, r } = x, mine = myCopy(store.state, f, r), key = `theirs-${id}`, n = view.serves[key] || r.serves, mins = minutes(r), L = tongueOf(r);
     const facts = [...(mins == null ? [] : [[`${r.prep || 0} mins`, "to prepare"], ...(r.cook ? [[`${r.cook} mins`, "to cook"]] : [])]), [n, n === 1 ? "serving" : "servings"]];
     return `<article class="recipe"><div class="topline"><a class="back" href="#friend-${esc(f.id)}" data-act="back">${icon("left")}Back</a></div>
-      <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(r.title)}</h1>
-      <p class="by2"><a class="whom" href="#friend-${esc(f.id)}">${dot(f)}<b>${esc(f.name)}</b></a><span>${f.example ? "Example friend" : "Your friend's recipe"}</span></p>${r.intro ? `<p class="intro">${esc(r.intro)}</p>` : ""}
+      <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(L.t(r.title))}</h1>
+      <p class="by2"><a class="whom" href="#friend-${esc(f.id)}">${dot(f)}<b>${esc(f.name)}</b></a><span>${f.example ? "Example friend" : "Your friend's recipe"}</span></p>${r.intro ? `<p class="intro">${esc(L.t(r.intro))}</p>` : ""}
       <ul class="facts">${facts.map(([b, l]) => `<li><b>${b}</b>${l}</li>`).join("")}</ul>
-      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "plus")}<span>${mine ? "Open your copy" : "Add to my recipes"}</span></button><p>${mine ? "This one is already in your recipes." : `You get your own copy to plan, change and add notes to. ${esc(f.name)}'s stays as it is.`}</p></div>
+      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "plus")}<span>${mine ? "Open your copy" : "Add to my recipes"}</span></button>${dots3(key)}<p>${mine ? "This one is already in your recipes." : `You get your own copy to plan, change and add notes to. ${esc(f.name)}'s stays as it is.`}</p></div>
       <div class="kind">${["occasion", "diet", "dish", "level", "season"].flatMap((g) => r.tags[g].map((t) => `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`)).join("")}</div></div>${pic(r)}</div>
-      <div class="cols"><section><h2>Ingredients</h2><div class="serves"><button data-act="serve" data-id="${esc(key)}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${esc(key)}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(r, n).map((i) => `<li>${ingLine(i)}</li>`).join("")}</ul></section>
-      <section><h2>Directions</h2><ol class="steps">${r.steps.map((s, i) => `<li><b>${i + 1}</b><div>${esc(s)}</div></li>`).join("")}</ol></section></div></article>`;
+      ${L.bar(key)}<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${esc(key)}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${esc(key)}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(r, n).map((i) => `<li class="${L.cls}">${ingLine(L.ing(i))}</li>`).join("")}</ul></section>
+      <section><h2>${esc(L.t("Directions"))}</h2><ol class="steps">${r.steps.map((s, i) => `<li class="${L.cls}"><b>${i + 1}</b><div>${esc(L.t(s))}</div></li>`).join("")}</ol></section></div></article>`;
   },
   // Phone: a list of the week by day. Wider screens: a calendar with one row for lunch and one for dinner.
   planner() {
@@ -438,12 +449,19 @@ const pages = {
       <button class="btn light wklist" data-act="weeklist" aria-label="Add the week to your shopping list">${icon("cart")}<span>Add week to list</span></button></header>
       <div class="dietbar ${n ? "" : "off"}">${dietSwitch()}${n ? `${needRow(n.meal)}<a href="#settings-diet" data-act="todiet">Change</a>` : ""}${view.week ? '<button class="link" data-act="week" data-d="0">Back to this week</button>' : ""}</div>
       <div class="week"><div class="rows" aria-hidden="true">${MEALS.map((m) => `<i class="when ${m}">${m}</i>`).join("")}</div>${days.map((d) => { const k = dayKey(d); return `<section class="day ${k === today ? "now" : ""} ${k < today ? "past" : ""}"><h3><span class="dw">${f(d, { weekday: "short" })}</span><span class="dl">${long(d)}</span> <span class="dn">${d.getDate()}</span>${k === today ? '<em>Today</em>' : ""}<button data-act="pick" data-day="${k}" aria-label="Plan something on ${long(d)}">${icon("plus")}</button></h3>${planned(k) ? "" : '<p class="nil">Nothing planned</p>'}${MEALS.map((m) => { const xs = store.state.plan[k]?.[m] || []; return `<div class="slot ${xs.length ? "" : "free"}" data-day="${k}" data-meal="${m}">${xs.map((x, i) => meal(x, d, m, i)).join("")}${fuel(k, m)}<button class="put" data-act="pick" data-day="${k}" data-meal="${m}" aria-label="Add a recipe to ${long(d)} ${m.toLowerCase()}">${icon("plus")}</button></div>`; }).join("")}</section>`; }).join("")}</div>
-      <section class="ideas"><h2>Drag onto a day</h2><div class="tray">${[...RECIPES].sort(bySeason(month)).map((r) => `<a class="mini" draggable="true" data-id="${r.id}" href="#recipe-${r.id}">${pic(r)}<span>${esc(r.title)}${fresh(r, month)}</span></a>`).join("")}</div></section></div>`;
+      <section class="ideas" ${RECIPES.length ? "" : "hidden"}><h2>Drag onto a day</h2><div class="tray">${[...RECIPES].sort(bySeason(month)).map((r) => `<a class="mini" draggable="true" data-id="${r.id}" href="#recipe-${r.id}">${pic(r)}<span>${esc(r.title)}${fresh(r, month)}</span></a>`).join("")}</div></section></div>`;
   },
 };
 
+// Everything but the landing, the introduction and the forms needs somebody signed in. Null means not known yet.
+// Whoever has things saved from before there was a log out counts as signed in.
+function signedIn() {
+  if (!store.ready) return { in: true, out: false }[kept("session")] ?? null;
+  return store.state.app.session?.in ?? Object.values(store.state).some((part) => Object.keys(part).length > 0);
+}
 function route() {
   const h = location.hash.slice(1);
+  if (signedIn() === false) return [door.is(h) ? h : "start"];
   if (h.startsWith("recipe-") && recipe(h.slice(7))) return ["recipe", h.slice(7)];
   if (h.startsWith("edit-") && recipe(h.slice(5))) return ["edit", h.slice(5)];
   if (h.startsWith("book-") && Object.hasOwn(booksOf(store.state), h.slice(5))) return ["book", h.slice(5)];
@@ -459,9 +477,13 @@ function route() {
 }
 function render() {
   applyChanges();
+  const known = signedIn(); document.documentElement.classList.toggle("wait", known === null);
+  if (known === null) { $("#hero").hidden = false; $("#hero").className = homeGround(); return; } // a moment of plain colour rather than the wrong page
+  if (store.ready) kept("session", known ? "in" : "out");
+  if (!known) { $("#hero").hidden = true; $("#main").innerHTML = ""; document.title = "Cook Book"; return door.show(route()[0], homeGround()); } door.hide();
   const [name, id] = route(), old = $(".tray")?.scrollLeft, strips = [...document.querySelectorAll(".strip")].map((s) => s.scrollLeft);
   $("#hero").hidden = name !== "home";
-  document.querySelectorAll(".me img").forEach((i) => { i.src = faceSrc(); });
+  dress1($("#bar .me img"), faceSrc()); // the landing page has its own, below
   if (name === "home") paintHero();
   $("#main").innerHTML = pages[name](id);
   const mon = $(".months [aria-pressed=true]"); if (mon) mon.parentNode.scrollLeft = mon.offsetLeft - mon.parentNode.clientWidth / 2;
@@ -473,7 +495,7 @@ const go = (hash) => { if (location.hash === hash) render(); else location.hash 
 // Surprise me: the star jumps out of its button, draws a star in the air, and drops on the recipe it picked.
 let flying = false;
 function surprise(button) {
-  if (flying) return; const to = `#recipe-${RECIPES[Math.floor(Math.random() * RECIPES.length)].id}`, own = button.querySelector("img");
+  if (flying || !RECIPES.length) return; const to = `#recipe-${RECIPES[Math.floor(Math.random() * RECIPES.length)].id}`, own = button.querySelector("img");
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return go(to);
   flying = true; const box = own.getBoundingClientRect(), W = innerWidth, H = innerHeight, size = box.width, big = Math.min(150, W * .3) / size, sky = document.createElement("div"); sky.className = "sky"; sky.setAttribute("aria-hidden", "true"); document.body.append(sky);
   const star = own.cloneNode(); star.removeAttribute("width"); star.removeAttribute("height"); star.style.width = star.style.height = `${size}px`; sky.append(star); own.style.visibility = "hidden";
@@ -515,15 +537,15 @@ function surprise(button) {
 let toastTimer;
 function toast(text, back) { const t = $("#toast"), host = $("#dlg").open ? $("#dlg") : document.body; if (t.parentNode !== host) host.append(t); t.textContent = text; if (back) { const b = document.createElement("button"); b.textContent = back.label; const { label, ...data } = back; Object.assign(b.dataset, data); t.append(b); } t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), back ? 7000 : 2600); }
 // Recipes with a link fill themselves in. /api/import reads the page, and it only runs on the hosted app.
-const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "That site doesn't let the app read its pages.", none: "There is no written recipe on that page." };
+const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "That site doesn't let the app read its pages.", none: "There is no written recipe on that page.", video: "The recipe isn't written under this video. Save the video to your phone or computer and use Add from a video." };
 const fetching = { id: null, off: !!window.claude?.use, asked: new Set() };
 const missed = (r) => store.state.user[r.id]?.miss;
 const wants = (r) => { // never over something you wrote yourself, or under a note that hangs on a step
-  const mine = store.state.user[r.id] || {}, again = mine.miss && (["none", "link"].includes(mine.miss.why) || Date.now() - mine.miss.at < 864e5);
+  const mine = store.state.user[r.id] || {}, again = mine.miss && (["none", "link", "video"].includes(mine.miss.why) || Date.now() - mine.miss.at < 864e5);
   return goodLink(r.link) && !r.got && !mine.edit?.ingredients && !mine.edit?.steps && !notesOf(r, mine).some((x) => x.step != null) && !again;
 };
 async function fillIn() {
-  if (fetching.id || fetching.off || !store.ready) return;
+  if (fetching.id || fetching.off || !store.ready || !signedIn()) return;
   const r = RECIPES.find((x) => fetching.asked.has(x.id) && wants(x)) || RECIPES.find((x) => empty(x) && wants(x)) || RECIPES.find(wants); if (!r) return;
   const { id, link } = r, asked = fetching.asked.delete(id); fetching.id = id; if (route()[1] === id) render();
   let res = null, got = null; try { res = await fetch(`/api/import?url=${encodeURIComponent(link)}`); got = await res.json(); } catch {}
@@ -545,12 +567,24 @@ const waiting = (r) => { // what an empty recipe says about itself
 const nameOf = (link) => { const t = decodeURI(new URL(link).pathname).split("/").filter((x) => /[a-z]{3}/i.test(x)).pop() || new URL(link).hostname.replace(/^www\./, ""); return cap(t.replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").replace(/\b\d+\b/g, "").trim()) || "New recipe"; };
 function importDialog(r) {
   dialog(r ? "Add its link" : "Add a recipe", `<form class="importf" data-id="${r ? r.id : ""}"><label class="fill"><b>Paste a link</b><small>The recipe fills itself in, without the story around it.</small><input class="field" id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></label><p class="oops" role="alert"></p></form>
-    ${photoTile(r ? r.id : "")}<p class="oops" id="photooops" role="alert"></p>
+    <div class="shoots">${photoTile(r ? r.id : "")}${ON.video ? filmTile(r ? r.id : "") : ""}</div><p class="oops" id="photooops" role="alert"></p>
     <div class="or"><button class="tag" data-act="paste" data-id="${r ? r.id : ""}">Paste text instead</button>${r ? "" : `<button class="tag" data-act="write">Write it yourself</button>`}</div>`);
   if (matchMedia("(hover:hover)").matches) $("#from").focus(); // on a phone the keyboard would cover the picture button
 }
 // The recipe is read as soon as a picture is chosen, dropped or pasted. Closing the window stops it.
 const photoTile = (id) => `<label class="shoot"><input type="file" id="photo" data-id="${esc(id)}" accept="image/*" multiple>${icon("camera")}<b>Add from a picture</b><small>A cook book page, a package or a screenshot. Printed text, not handwriting.</small></label>`;
+const filmTile = (id) => `<label class="shoot"><input type="file" id="film" data-id="${esc(id)}" accept="video/*">${icon("film")}<b>Add from a video</b><small>Up to 2 minutes. What is said and shown becomes the ingredients and steps.</small></label>`;
+async function fromFilm(file, id) {
+  if (!file || photoStop) return; const old = recipe(id), stop = (photoStop = new AbortController());
+  dialog("Watching your video", `<div class="reading"><div class="shots film" data-n="1"><span>${icon("film")}</span><i></i></div><p role="status">Looking at the pictures and listening to the cook.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
+  const say = (k, still) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; if (still && $(".film span")) $(".film span").innerHTML = `<img src="${still}" alt="">`; };
+  try {
+    const got = await askServer("video", await watchFilm(file, stop.signal, (k, still) => say(k * .7, still)), stop.signal); say(1); if (stop.signal.aborted) return;
+    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: true, unsure: [] }));
+    photoStop = null; $("#dlg").close(); go(`#recipe-${to}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
+  } catch (e) { if (!stop.signal.aborted) { photoStop = null; importDialog(old); $("#photooops").textContent = serverWhy(e); } }
+  finally { if (photoStop === stop) photoStop = null; }
+}
 let photoStop = null;
 async function fromPhotos(files, id) {
   files = [...files].filter((f) => /^image\//.test(f.type) || /\.hei[cf]$/i.test(f.name)); if (!files.length || photoStop) return;
@@ -613,15 +647,15 @@ function plan(id, day, meal) {
 // Shown inside another page it is not allowed to, so there it saves the sheet as a file that prints when opened.
 const framed = window.top !== window.self;
 function sheet(r, n, withNotes) {
-  const c = asCooked(r), u = userOf(store.state, r), notes = withNotes ? notesOf(r, u) : [], light = (cooked(r)?.lighter || []).filter((w) => w.on), mins = minutes(r);
-  return `<article class="sheet"><header>${pic(r)}<div><h1>${esc(r.title)}</h1><p>${u.rating ? `<span class="stars" aria-label="${u.rating} out of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= u.rating ? "full" : ""}">${icon("star")}</i>`).join("")}</span>` : ""}<b>${serves(r, n)}</b>${mins ? `<b>${mins} mins</b>` : ""}</p></div></header>${((all) => all.length ? `<div class="over">${all.map(pin).join("")}</div>` : "")(notes.filter((x) => x.step == null || !r.steps[x.step]))}
-    <div class="two"><section><h2>Ingredients</h2><ul>${scale(c, n).map((i) => `<li>${ingLine(i)}</li>`).join("")}</ul></section>
-    <section><h2>Directions</h2>${light.map((w) => `<p class="tip"><b>${esc(cap(w.title))}.</b> ${esc(w.how)}</p>`).join("")}<ol>${r.steps.map((s, k) => `<li>${esc(s)}${notes.filter((x) => x.step != null && +x.step === k).map(pin).join("")}</li>`).join("")}</ol></section></div>
+  const c = asCooked(r), u = userOf(store.state, r), notes = withNotes ? notesOf(r, u) : [], light = (cooked(r)?.lighter || []).filter((w) => w.on), mins = minutes(r), L = tongueOf(r);
+  return `<article class="sheet"><header>${pic(r)}<div><h1>${esc(L.t(r.title))}</h1><p>${u.rating ? `<span class="stars" aria-label="${u.rating} out of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= u.rating ? "full" : ""}">${icon("star")}</i>`).join("")}</span>` : ""}<b>${serves(r, n)}</b>${mins ? `<b>${mins} mins</b>` : ""}</p></div></header>${((all) => all.length ? `<div class="over">${all.map(pin).join("")}</div>` : "")(notes.filter((x) => x.step == null || !r.steps[x.step]))}
+    <div class="two"><section><h2>${esc(L.t("Ingredients"))}</h2><ul>${scale(c, n).map((i) => `<li>${ingLine(L.ing(i))}</li>`).join("")}</ul></section>
+    <section><h2>${esc(L.t("Directions"))}</h2>${light.map((w) => `<p class="tip"><b>${esc(cap(w.title))}.</b> ${esc(w.how)}</p>`).join("")}<ol>${r.steps.map((s, k) => `<li>${esc(L.t(s))}${notes.filter((x) => x.step != null && +x.step === k).map(pin).join("")}</li>`).join("")}</ol></section></div>
     <footer>Cook Book${r.link ? ` · ${esc(new URL(r.link).hostname.replace(/^www\./, ""))}` : ""}</footer></article>`;
 }
-const printing = (d) => [recipe(d.id), view.serves[d.id] || recipe(d.id).serves || 2, view.paper !== false];
+const printing = (d) => [anyRecipe(d.id), view.serves[d.id] || anyRecipe(d.id).serves || 2, view.paper !== false];
 function printDialog(id) {
-  const has = notesOf(recipe(id), userOf(store.state, recipe(id))).length;
+  const r = anyRecipe(id), has = notesOf(r, userOf(store.state, r)).length;
   dialog("Print recipe", `<div class="paper"><div>${sheet(...printing({ id }))}</div></div><div class="bar">${has ? `<button class="switch" role="switch" data-act="papernotes" data-id="${id}" aria-checked="${view.paper !== false}"><i></i>With notes</button>` : ""}<button class="btn" data-act="printnow" data-id="${id}">${icon("print")}${framed ? "Save to print" : "Print"}</button></div>${framed ? `<p class="hint">You get a file. Open it and the print window comes up.</p>` : ""}`);
   const p = $("#dlg .paper"); p.firstElementChild.style.zoom = (p.clientWidth - (p.clientWidth > 380 ? 40 : 20)) / 794; // the whole width of the page
 }
@@ -634,19 +668,20 @@ async function printFile(r, n, notes) { // the same sheet as a page of its own, 
 }
 // Sharing: the recipe as plain text, so it can be read in any message.
 function recipeText(r, n) {
-  const c = asCooked(r), light = (cooked(r)?.lighter || []).filter((w) => w.on);
-  return [r.title, [serves(r, n), minutes(r) ? `${minutes(r)} mins` : ""].filter(Boolean).join(", "), "", ...(empty(r) ? [] : ["Ingredients", ...scale(c, n).map((i) => `- ${[i.text, i.unit, i.name].filter(Boolean).join(" ")}${i.prep ? `, ${i.prep}` : ""}`), "", "Directions", ...light.map((w) => `${cap(w.title)}. ${w.how}`), ...r.steps.map((s, k) => `${k + 1}. ${s}`), ""]), ...(r.link ? [`Original: ${r.link}`] : [])].join("\n").trim();
+  const c = asCooked(r), light = (cooked(r)?.lighter || []).filter((w) => w.on), L = tongueOf(r);
+  return [L.t(r.title), [serves(r, n), minutes(r) ? `${minutes(r)} mins` : ""].filter(Boolean).join(", "), "", ...(empty(r) ? [] : [L.t("Ingredients"), ...scale(c, n).map(L.ing).map((i) => `- ${[i.text, i.unit, i.name].filter(Boolean).join(" ")}${i.prep ? `, ${i.prep}` : ""}`), "", L.t("Directions"), ...light.map((w) => `${cap(w.title)}. ${w.how}`), ...r.steps.map((s, k) => `${k + 1}. ${L.t(s)}`), ""]), ...(r.link ? [`Original: ${r.link}`] : [])].join("\n").trim();
 }
+const badgeSrc = (f) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><circle cx="48" cy="48" r="48" fill="${/^#\w{3,8}$/.test(f.colour) ? f.colour : "#cdedb3"}"/><text x="48" y="64" font-family="sans-serif" font-weight="700" font-size="46" text-anchor="middle">${esc(f.name.slice(0, 1).toUpperCase())}</text></svg>`)}`;
 // What the picture of a recipe shows: the same as its page, with the servings and the diet mode of the moment.
 function cardOf(r, n) {
-  const u = userOf(store.state, r), notes = notesOf(r, u), mins = minutes(r), whole = (x) => x.step == null || !r.steps[x.step];
+  const L = tongueOf(r), f = friendsOf(store.state).find((x) => x.recipes.includes(r)), u = userOf(store.state, r), notes = notesOf(r, u), mins = minutes(r), whole = (x) => x.step == null || !r.steps[x.step];
   const drink = (g) => (r.tags[g] || []).map((t) => { const c = dress(g, t); return [t, c?.[0], c?.[1]]; });
   return {
-    title: r.title, name: profile().name, from: site(r).replace(/<[^>]+>/g, ""), face: faceSrc(), photo: r.image || `assets/me-${shapeOf(r)}-${look(r)[2]}.svg`, ground: r.image ? null : look(r)[3], rating: u.rating || 0,
+    title: L.t(r.title), name: f ? f.name : profile().name, from: f ? "a friend" : site(r).replace(/<[^>]+>/g, ""), face: f ? badgeSrc(f) : faceSrc(), photo: r.image || `assets/me-${shapeOf(r)}-${look(r)[2]}.svg`, ground: r.image ? null : look(r)[3], rating: u.rating || 0,
     main: drink("theme"), others: Object.keys(GROUPS).filter((g) => g !== "theme").flatMap(drink), facts: [...(mins ? [[mins < 90 ? `${mins} mins` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ""}`, "in all"]] : []), ...(empty(r) ? [] : [[String(n), n === 1 ? "serving" : "servings"]])],
     serves: serves(r, n), notes: notes.filter(whole).map((x) => x.text), tips: (cooked(r)?.lighter || []).filter((w) => w.on).map((w) => [cap(w.title), w.how]),
-    ingredients: r.ingredients.length ? scale(asCooked(r), n).map((i) => { const amount = [i.text, i.unit].filter(Boolean).join(" "); return [...(amount ? [{ text: amount, weight: 700, mark: i.was != null || !!i.added || !!i.light }] : []), { text: `${amount ? "  " : ""}${i.name}` }, ...(i.prep ? [{ text: `, ${i.prep}`, soft: true }] : [])]; }) : [],
-    steps: r.steps.map((text, k) => ({ text, notes: notes.filter((x) => !whole(x) && +x.step === k).map((x) => x.text) })),
+    ingredients: r.ingredients.length ? scale(asCooked(r), n).map(L.ing).map((i) => { const amount = [i.text, i.unit].filter(Boolean).join(" "); return [...(amount ? [{ text: amount, weight: 700, mark: i.was != null || !!i.added || !!i.light }] : []), { text: `${amount ? "  " : ""}${i.name}` }, ...(i.prep ? [{ text: `, ${i.prep}`, soft: true }] : [])]; }) : [],
+    steps: r.steps.map((text, k) => ({ text: L.t(text), notes: notes.filter((x) => !whole(x) && +x.step === k).map((x) => L.t(x.text)) })),
   };
 }
 let shot = null; // the picture on show: { id, blob, url }
@@ -676,8 +711,44 @@ function saveDialog(id) {
 }
 function fillDialog(book) {
   const b = booksOf(store.state)[book], top = $("#dlg").scrollTop;
-  dialog(`Add to ${esc(b.name)}`, `<div class="pick">${RECIPES.map((r) => { const has = b.recipes.includes(r.id); return `<button class="mini" data-act="inbook" data-book="${esc(book)}" data-id="${r.id}" aria-pressed="${has}">${pic(r)}<span>${esc(r.title)}</span>${icon(has ? "check" : "plus")}</button>`; }).join("")}</div>`);
-  $("#dlg").scrollTop = top;
+  const q = $("#fillq")?.dataset.book === book ? $("#fillq").value : "";
+  dialog(`Add to ${esc(b.name)}`, `<div class="fillq"><label>${icon("search")}<input id="fillq" type="search" data-book="${esc(book)}" autocomplete="off" value="${esc(q)}" placeholder="Search your recipes and your friends'" aria-label="Search your recipes and your friends'"></label></div><div id="fills" aria-live="polite">${fills(book, q)}</div>`);
+  $("#dlg").scrollTop = top; if (matchMedia("(hover:hover)").matches) $("#fillq").focus({ preventScroll: true });
+}
+// Yours first. What friends have stands apart, with their badge, and comes with a copy of your own.
+function fills(book, q) {
+  const b = booksOf(store.state)[book], inTitle = (r) => plain(r.title).includes(plain(q.trim())), first = (all, of) => (q.trim() ? [...all.filter((x) => inTitle(of(x))), ...all.filter((x) => !inTitle(of(x)))] : all), mine = first(findRecipes(RECIPES, q), (r) => r), theirs = first(findTheirs(store.state, q, {}), (x) => x.r), cut = q.trim() && theirs.length && mine.length > 7 && view.allMine !== q ? 5 : 1e6, by = (r) => store.state.user[r.id]?.by;
+  const row = (r, has, attrs, sub) => `<button class="mini" ${attrs} data-book="${esc(book)}" aria-pressed="${has}">${pic(r)}<span>${esc(r.title)}${sub}</span>${icon(has ? "check" : "plus")}</button>`;
+  if (!mine.length && !theirs.length) return `<p class="none">Nothing found for "${esc(q)}".</p>`;
+  const fr = theirs.length ? `<section class="fr"><h3>From friends <small>${theirs.length}</small></h3><div class="pick">${theirs.map((x) => { const copy = myCopy(store.state, x.f, x.r); return row(x.r, !!copy && b.recipes.includes(copy), `data-act="theirsinbook" data-id="${esc(theirId(x))}"`, `<small class="who2">${dot(x.f)}${esc(x.f.name)}${x.f.example ? ", example" : ""}</small>`); }).join("")}</div></section>` : "";
+  const own = mine.length ? `<section><h3>Your recipes <small>${mine.length}</small></h3><div class="pick">${mine.slice(0, cut).map((r) => row(r, b.recipes.includes(r.id), `data-act="inbook" data-id="${r.id}"`, by(r) ? `<small>Your copy from ${esc(by(r).name)}</small>` : "")).join("")}</div>${mine.length > cut ? `<button class="link" data-act="allmine">Show ${mine.length - cut} more</button>` : ""}</section>` : "";
+  return q ? own + fr : fr + own; // with nothing typed your own list is long, so friends would never be seen under it
+}
+const ON = { video: false, translate: false }; // both need a function on the server
+// Reading a recipe in another language. The original stays as it is; diet, amounts and the shopping list work from it.
+const TONGUES = { en: "English", fr: "Français", es: "Español", it: "Italiano", de: "Deutsch", pt: "Português", nl: "Nederlands", ca: "Català", pl: "Polski", ro: "Română", sv: "Svenska", da: "Dansk", el: "Ελληνικά", tr: "Türkçe", uk: "Українська", ar: "العربية", hi: "हिन्दी", zh: "中文", ja: "日本語", ko: "한국어", vi: "Tiếng Việt" };
+view.tongue = {};
+const tongueKey = (r) => { const f = friendsOf(store.state).find((x) => x.recipes.includes(r)); return f ? `theirs-${f.id}.${r.id}` : r.id; };
+function tongueOf(r) {
+  const x = view.tongue[tongueKey(r)], t = (s) => (x && Object.hasOwn(x.words, s) ? x.words[s] : s), fresh = x?.fresh; 
+  return { t, ing: (i) => (x ? { ...i, name: t(i.name), unit: t(i.unit), prep: t(i.prep) } : i), cls: fresh ? "tr" : "", attrs: x ? `lang="${x.to}" dir="${x.to === "ar" ? "rtl" : "ltr"}"` : "",
+    bar: (id) => (x ? `<div class="tongue">${icon("globe")}<b lang="${x.to}">${TONGUES[x.to]}</b><small>Translated automatically</small><button class="link" data-act="untongue" data-id="${esc(id)}">Show original</button></div>` : "") };
+}
+const wordsOf = (r) => [...new Set(["Ingredients", "Directions", r.title, r.intro, ...asCooked(r).ingredients.flatMap((i) => [i.name, i.prep, /^(?:g|kg|mg|ml|cl|dl|l)?$/.test(i.unit || "") ? "" : i.unit]), ...r.steps, ...notesOf(r, userOf(store.state, r)).map((x) => x.text)].filter(Boolean))];
+function tongueDialog(id, why = "") {
+  const first = [settings().tongue, ...navigator.languages.map((l) => l.slice(0, 2))].filter((k, i, all) => TONGUES[k] && all.indexOf(k) === i), now = view.tongue[id]?.to;
+  dialog("Translate", `<p>Pick a language. The original stays as it is.</p>${why ? `<p class="oops" role="alert">${why}</p>` : ""}<div class="tongues">${[...first, ...Object.keys(TONGUES).filter((k) => !first.includes(k))].map((k) => `<button data-act="tongue" data-id="${esc(id)}" data-k="${k}" lang="${k}" aria-pressed="${k === now}">${TONGUES[k]}${k === now ? icon("check") : ""}</button>`).join("")}</div>`);
+}
+async function translateTo(id, to) {
+  const r = anyRecipe(id), texts = wordsOf(r), at = `tongue-${id}-${to}`, wait = `<div class="busy2" role="status"><img src="${faceSrc()}" alt=""><p>Translating to <b lang="${to}">${TONGUES[to]}</b></p><button class="btn light" data-act="close">Cancel</button></div>`;
+  let words = null; try { words = JSON.parse(kept(at)); } catch {}
+  if (!words || texts.some((t) => !Object.hasOwn(words, t))) {
+    const stop = (photoStop = new AbortController()); dialog("Translate", wait);
+    try { const got = await askServer("translate", { to, texts }, stop.signal); words = Object.fromEntries(texts.map((t, i) => [t, got.texts[i]])); kept(at, JSON.stringify(words)); }
+    catch (e) { if (!stop.signal.aborted) { photoStop = null; tongueDialog(id, serverWhy(e)); } return; }
+    photoStop = null;
+  }
+  $("#dlg").close(); view.tongue[id] = { to, words, fresh: true }; if (settings().tongue !== to) store.change((s) => setApp(s, "settings", { tongue: to })); render(); view.tongue[id].fresh = false;
 }
 // All tags. For a recipe a press puts one on or takes it off, and typing finds a tag or makes a new one. Editing is a
 // view of its own: drag to sort or move, press for the name, colour and category, drop on the bin to delete.
@@ -719,13 +790,22 @@ function nameDialog(book, recipeId) {
   dialog(b ? "Rename or delete" : "New cook book", `<form class="bookf" data-book="${esc(book || "")}" data-id="${recipeId || ""}"><input class="field" id="bookname" maxlength="60" autocomplete="off" aria-label="Cook book name" placeholder="Name" value="${esc(b?.name || "")}"><div class="dlgrow"><button class="btn">${b ? "Save name" : "Create"}</button>${b ? `<button type="button" class="btn light" data-act="delbook" data-id="${esc(book)}">Delete cook book</button>` : ""}</div></form>`);
   $("#bookname").focus();
 }
-function closeMenu(focus) { const m = $("#menu"); if (m.hidden) return; m.hidden = true; const b = $(".me[aria-expanded=true]"); b?.setAttribute("aria-expanded", "false"); if (focus) b?.focus(); }
+function closeMenu(focus) { const m = $("#menu"); if (m.hidden) return; m.hidden = true; const b = $("[aria-haspopup][aria-expanded=true]"); b?.setAttribute("aria-expanded", "false"); if (focus) b?.focus(); }
 function openMenu(b) {
   const m = $("#menu"), here = route()[0], box = b.getBoundingClientRect();
-  m.innerHTML = `<p>${esc(profile().name)}</p>${[["cook", "user", "My cook page"], ["planner", "calendar", "Week planner"], ["list", "cart", "Shopping list"], ["seasons", "sun", "Seasonal calendar"], ["favourites", "bookmark", "Favourite recipes"], ["cookbooks", "book", "Cook books"], 0, ["settings", "sliders", "Settings"]].map((x) => x ? `<a href="#${x[0]}" ${here === x[0] ? 'aria-current="page"' : ""}>${icon(x[1])}${x[2]}</a>` : "<hr>").join("")}`;
+  m.innerHTML = `<p>${esc(profile().name)}</p>${[["cook", "user", "My cook page"], ["planner", "calendar", "Week planner"], ["list", "cart", "Shopping list"], ["seasons", "sun", "Seasonal calendar"], ["favourites", "bookmark", "Favourite recipes"], ["cookbooks", "book", "Cook books"], 0, ["settings", "sliders", "Settings"]].map((x) => x ? `<a href="#${x[0]}" ${here === x[0] ? 'aria-current="page"' : ""}>${icon(x[1])}${x[2]}</a>` : "<hr>").join("")}<button type="button" data-act="logout">${icon("logout")}Log out</button>`;
   m.style.top = `${box.bottom + 8}px`; m.style.right = `${Math.max(16, document.documentElement.clientWidth - box.right)}px`;
-  m.hidden = false; b.setAttribute("aria-expanded", "true"); $("a", m).focus({ preventScroll: true });
+  m.style.removeProperty("--from"); m.setAttribute("aria-label", "Your menu"); m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("a", m).focus({ preventScroll: true });
 }
+// The ... of a recipe: what is done with the whole of it.
+const dots3 = (id) => `<button class="ia dots3" data-act="dots" data-id="${esc(id)}" aria-label="More" title="More" aria-haspopup="true" aria-expanded="false">${icon("dots")}</button>`;
+function openDots(b, id) {
+  const m = $("#menu"), box = b.getBoundingClientRect(), w = document.documentElement.clientWidth, right = Math.min(Math.max(16, w - box.right - 200), w - 286), r = anyRecipe(id);
+  m.innerHTML = [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(ON.translate ? [["translate", "globe", "Translate"]] : [])])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}">${icon(ic)}${l}</button>`).join("");
+  m.style.top = `${box.bottom + 8 + 190 > innerHeight ? Math.max(8, box.top - 178) : box.bottom + 8}px`; m.style.right = `${right}px`; m.style.setProperty("--from", `${box.left + box.width / 2 - (w - right - 270)}px`); m.setAttribute("aria-label", "More");
+  m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("button", m).focus({ preventScroll: true });
+}
+const anyRecipe = (id) => (id.startsWith("theirs-") ? friendRecipe(store.state, id.slice(7))?.r : recipe(id));
 
 const booksWith = (id) => Object.entries(booksOf(store.state)).filter(([, b]) => (b.with || []).includes(id));
 const inList = (id) => { const l = store.state.list[`r-${id}`]; return !!l && !l.off; };
@@ -841,8 +921,14 @@ const acts = {
     store.change((s) => setUser(s, `r${newId()}`, copyOf(x.f, x.r, new Date().toISOString())));
     const b = find(); if (b) scrollBy({ top: b.getBoundingClientRect().top - top, behavior: "instant" }); // your copy appears above, the card stays under the finger b?.classList.add("pop"); b?.focus({ preventScroll: true }); toast("Added to your recipes");
   },
+  allmine() { const i = $("#fillq"), n = document.querySelectorAll("#fills section:not(.fr) .mini").length; view.allMine = i.value; $("#fills").innerHTML = fills(i.dataset.book, i.value); document.querySelectorAll("#fills section:not(.fr) .mini")[n]?.focus({ preventScroll: true }); },
+  theirsinbook(d) {
+    const x = friendRecipe(store.state, d.id), had = myCopy(store.state, x.f, x.r), id = had || `r${newId()}`;
+    store.change((s) => toggleInBook(had ? s : setUser(s, id, copyOf(x.f, x.r, new Date().toISOString())), d.book, id));
+    fillDialog(d.book); toast(booksOf(store.state)[d.book].recipes.includes(id) ? `${x.r.title} added${had ? "" : ", with your own copy"}` : `${x.r.title} taken out`);
+  },
   totheirs() { const h = $("#theirs"); h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); },
-  noexample() { const away = route()[0] !== "recipes"; if (away) go("#settings-friends"); store.change((s) => setApp(s, "settings", { example: false })); toast("Example removed"); },
+  noexample() { const away = ["friend", "theirs"].includes(route()[0]); if (away) go("#settings-friends"); store.change((s) => setApp(s, "settings", { example: false })); toast("Example removed"); },
   lucky(d, el) { surprise(el || $(".lucky")); },
   tag(d, b) { toggle(d.g, d.t); if (b.closest("#hero")) { heroTags(); $(`#hero [data-t="${CSS.escape(d.t)}"]`).focus(); } else { const from = b.closest(".panel") ? ".panel" : ".line"; render(); $(`${from} [data-t="${CSS.escape(d.t)}"]`)?.focus({ preventScroll: true }); } },
   find(d) { view.filters = { [d.g]: [d.t] }; $("#q1").value = $("#q2").value = ""; go("#recipes"); },
@@ -879,10 +965,10 @@ const acts = {
     catch (e) { if (e?.code !== "declined") toast("The file could not be saved here. Try it in a browser on your computer."); }
   },
   send(d) { sendDialog(d.id); },
-  async sendshot(d) { const r = recipe(d.id); try { await navigator.share({ files: [new File([shot.blob], fileName(r, "png"), { type: "image/png" })], title: r.title }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Save the picture instead."); } },
+  async sendshot(d) { const r = anyRecipe(d.id); try { await navigator.share({ files: [new File([shot.blob], fileName(r, "png"), { type: "image/png" })], title: r.title }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Save the picture instead."); } },
   async copyshot() { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shot.blob })]); toast("Picture copied. Paste it in any chat."); } catch { toast("This browser can't copy pictures. Save it instead."); } },
   async saveshot(d) {
-    const name = fileName(recipe(d.id), "png");
+    const name = fileName(anyRecipe(d.id), "png");
     if (!framed) { const a = document.createElement("a"); a.href = shot.url; a.download = name; a.click(); return; }
     const saver = await window.claude?.use?.("downloads").catch(() => null); if (!saver) { toast("This view can't save files. Open the app in a browser."); return; }
     try { await saver.save({ filename: name, data: shot.blob }); toast("Picture saved"); } catch (e) { if (e?.code !== "declined") toast("The picture could not be saved here."); }
@@ -913,16 +999,21 @@ const acts = {
   },
   moveto(d) { $("#dlg").close(); store.change((s) => planMove(s, { day: d.day, meal: d.meal, index: +d.i }, { day: d.to, meal: d.tomeal })); toast(`Moved to ${dayName(d.to)} ${d.tomeal.toLowerCase()}`); },
   unplan(d) { $("#dlg").close(); store.change((s) => planRemove(s, d.day, d.meal, +d.i)); },
+  dots(d, b) { const open = b.getAttribute("aria-expanded") === "true"; closeMenu(); if (!open) openDots(b, d.id); },
+  translate(d) { tongueDialog(d.id); },
+  tongue(d) { translateTo(d.id, d.k); },
+  untongue(d) { delete view.tongue[d.id]; render(); },
+  logout() { closeMenu(); flush(); history.pushState(null, "", "#start"); store.change((s) => setApp(s, "session", { in: false })); scrollTo({ top: 0, behavior: "instant" }); },
   week(d) { view.week = +d.d ? view.week + +d.d : 0; render(); },
 };
-document.addEventListener("click", (e) => { if (Date.now() - view.dropped < 80) return e.preventDefault(); if (!e.target.closest("#menu, .me") || e.target.closest("#menu a")) closeMenu(); const b = e.target.closest("[data-act]");
+document.addEventListener("click", (e) => { if (Date.now() - view.dropped < 80) return e.preventDefault(); if (!e.target.closest("#menu, .me, .dots3") || e.target.closest("#menu a, #menu button")) closeMenu(); const b = e.target.closest("[data-act]");
   if (b?.matches(".ia")) { clearTimeout(view.closing); view.opened = b.dataset.act; document.querySelectorAll(".ia.open").forEach((x) => x.classList.remove("open")); b.classList.add("open"); view.closing = setTimeout(() => { view.opened = ""; $(".ia.open")?.classList.remove("open"); }, 2000); }
   const step = !b && e.target.closest(".steps li"); document.querySelectorAll(".steps .tapped").forEach((x) => x !== step && x.classList.remove("tapped")); if (step) step.classList.toggle("tapped");
   if (b) acts[b.dataset.act](b.dataset, b, e); else if (e.target === $("#dlg")) $("#dlg").close(); });
 document.addEventListener("toggle", (e) => { if (e.target.matches?.(".panel")) view.panel = e.target.open; }, true);
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(true); });
-document.addEventListener("scroll", () => closeMenu(), { passive: true });
+document.addEventListener("scroll", () => { if (Math.abs(scrollY - (view.menuAt ?? scrollY)) > 24) closeMenu(); }, { passive: true }); // a finger always moves a little
 // The first fold under the landing screen starts with the bar, which would otherwise lie over what comes first.
 const toFold = (behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") => scrollTo({ top: Math.ceil($("#hero").getBoundingClientRect().bottom + scrollY), behavior });
 // Phone: the search field slides away on the way down and comes back on the way up, at the top, and while you type.
@@ -1020,17 +1111,19 @@ document.addEventListener("input", (e) => {
   if (el.id === "newtag") siftTags();
   if (el.id === "tagname") { view.tag.name = el.value; $(".seen .tag").textContent = el.value.trim() ? cap(el.value.trim()) : "New tag"; }
   if (el.id === "city") offerPlaces();
-  if (el.id === "name") { const name = el.value.trim() || "Alice"; clearTimeout(nameTimer); nameSave = () => store.change((s) => setApp(s, "profile", { name })); nameTimer = setTimeout(flush, 500); }
+  if (el.id === "name") { const name = el.value.trim() || NOBODY(); clearTimeout(nameTimer); nameSave = () => store.change((s) => setApp(s, "profile", { name })); nameTimer = setTimeout(flush, 500); }
   if (el.closest(".editf")) { const f = el.closest("form"); (view.typed ??= {})[f.dataset.id] = Object.fromEntries(new FormData(f)); } // kept if you look elsewhere before saving
   if (["kg", "cm", "age"].includes(el.id)) {
     const { id, value } = el; if (id !== view.field) flush(); view.field = id; clearTimeout(nameTimer);
     nameSave = () => { store.change((s) => setApp(s, "diet", { [id]: value })); if ($("#needs")) $("#needs").innerHTML = needsBox(); }; nameTimer = setTimeout(flush, 400);
   }
+  if (el.id === "fillq") { $("#fills").innerHTML = fills(el.dataset.book, el.value); return; }
   if (el.id === "q2") { $("#q1").value = el.value; if (route()[0] === "recipes") render(); else { go("#recipes"); } }
 });
 $(".find").addEventListener("submit", (e) => { e.preventDefault(); $("#q2").value = $("#q1").value; go("#recipes"); });
 document.addEventListener("pointerdown", (e) => { if (e.target.closest("#places")) e.preventDefault(); }); // keeps the field from losing focus before the press lands
 document.addEventListener("change", (e) => {
+  if (e.target.id === "film") return void fromFilm(e.target.files[0], e.target.dataset.id);
   if (e.target.id === "photo") return void fromPhotos(e.target.files, e.target.dataset.id);
   const key = e.target.dataset?.tick; if (key) { const l = lineOf(key), is = e.target.checked ? "done" : ""; if (l) store.change((s) => markLine(s, l, is)); return; }
 }); document.addEventListener("change", (e) => { // leaving the field with a whole name in it is enough
@@ -1064,15 +1157,17 @@ function homeGround() {
   return GROUNDS[i] === mine ? GROUNDS[(i + 1) % GROUNDS.length] : GROUNDS[i];
 }
 const START = { occasion: ["Weeknight", "Dinner", "Apéro"], theme: ["Asian", "Izakaya", "Trattoria", "Spanish"], diet: ["Vegetarian", "Vegan"], season: ["Summer"], dish: ["Soup"] };
-const heroTags = () => { $("#hero .tags").innerHTML = Object.entries(START).flatMap(([g, ts]) => ts.map(named).flatMap((t) => { const to = homeOf(g, t); return staying(to, [t]).map(() => tagBtn(to, t)); })).join(""); };
+const heroTags = () => { $("#hero .tags").innerHTML = !RECIPES.length ? "" : Object.entries(START).flatMap(([g, ts]) => ts.map(named).flatMap((t) => { const to = homeOf(g, t); return staying(to, [t]).map(() => tagBtn(to, t)); })).join(""); };
+// Setting a picture again, even to the same address, starts its animation over. The page is drawn again each time a recipe fills itself in.
+function dress1(img, src) { if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; } }
 let intro = true; // the letters of the logo spring up once, when the page loads
 function paintHero() {
   heroTags();
   const ground = homeGround(), mine = profile().me.split("-")[1];
-  $("#hero").className = ground;
+  $("#hero").className = `${ground}${RECIPES.length ? "" : " bare"}`;
   $("#hero .me").classList.toggle("clash", ground === mine);
-  $("#hero .me img").src = faceSrc().replace("-purple.", ground === "lime" || ground === "orange" ? "-violet." : "-purple."); // the lighter purple Figma uses on these two
-  $("#hero .logo").src = `assets/logo-${ground === "black" ? "white" : "black"}${intro ? "-intro" : ""}.svg`;
+  dress1($("#hero .me img"), faceSrc().replace("-purple.", ground === "lime" || ground === "orange" ? "-violet." : "-purple.")); // the lighter purple Figma uses on these two
+  dress1($("#hero .logo"), `assets/logo-${ground === "black" ? "white" : "black"}${intro ? "-intro" : ""}.svg`);
 }
 document.querySelectorAll(".search>span").forEach((s) => { s.outerHTML = icon("search"); });
 $(".go span").outerHTML = icon("right");
@@ -1101,6 +1196,7 @@ setInterval(() => {
     img.src = `${still.replace(".svg", "-intro.svg")}?${replay}`;
   }
 }, 180000);
+door.onin = (text) => { history.replaceState(null, "", "#home"); intro = true; delete $("#hero .logo").dataset.src; store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
 render();
 store.start();
 }
