@@ -345,7 +345,7 @@ const pages = {
       ${seg("goal", "Goal", [["lose", "Lose slowly"], ["keep", "Stay the same"], ["gain", "Gain slowly"]])}
       ${seg("rest", "Breakfast or snacks too?", [["yes", "Yes"], ["no", "Only lunch and dinner"]])}<p id="needs" class="short" aria-live="polite">${needsBox()}</p></div>`,
       friends: () => `${homeBox()}<h2 class="fh">Friends</h2><p class="intro">Each with a cook book of their own. You see each other's recipes and can fill a cook book together.</p><div class="people">${ps.map(([id, p]) => { const n = booksWith(id).length; return `<a class="person" href="#friend-${esc(id)}">${avatar(p)}<span><b>${esc(p.name)}</b><small>${n ? `${n} shared cook ${n === 1 ? "book" : "books"}` : "No shared cook books yet"}${invited(p)}</small></span>${icon("next")}</a>`; }).join("")}${ex ? `<a class="person" href="#friend-${ex.id}">${avatar(ex)}<span><b>${ex.name}</b><small>Example friend, ${count(ex.recipes.length)}</small></span>${icon("next")}</a>` : ""}
-      <form class="personf" novalidate><h3><label for="person">Invite a friend</label></h3>${inviteBox()}<p>${postNote()}</p></form></div>`,
+      ${linkForAll()}<form class="personf" novalidate><h3><label for="person">Or invite one person</label></h3>${inviteBox()}<p>${postNote()}</p></form></div>`,
     };
     return `<div class="setpage"><h1>Settings</h1><nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#settings-${k}" ${k === tab ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>${pages[tab]()}${tab === "profile" ? `<p class="short credit2"><button class="link" data-act="credits">Photo credits</button></p>` : ""}</div>`;
   },
@@ -916,6 +916,8 @@ async function invite(id, book) {
 // Without emails, or next to them: a link to send in any chat. It is made by the server, works for one person and for 14 days, so the same one is used again for a while.
 const linkButton = (id, plain) => `<button class="${plain ? "link" : "btn"}" data-act="copylink" data-id="${esc(id)}">Copy invitation link</button>`;
 const linkCard = (id) => `<p>Send ${esc(store.state.people[id].name)} a link in any chat. ${store.state.people[id].home ? "You share a home as soon as they open it and accept." : "It works once, for 14 days, and you'll be friends as soon as they join."}</p><div class="again2">${linkButton(id)}</div>`;
+// The same link for every friend. It keeps working until a new one is made.
+const linkForAll = () => `<section class="sentto forall"><div><h3>One link for all your friends</h3><p>Send it to as many people as you like. Whoever joins with it becomes your friend.</p></div><div class="again2"><button class="btn" data-act="copyall">Copy your link</button>${store.state.app.friendlink ? `<button class="link" data-act="newlink">Make a new link</button>` : ""}</div></section>`;
 async function linkFor(id) {
   const p = store.state.people[id], kept = p.link, home = !!p.home; if (kept && !!kept.home === home && (home || !p.uid) && Date.now() - kept.at < 12 * 864e5) return joinUrl(kept.id);
   const made = await account.link(p.mail, booksWith(id)[0]?.[0], home); store.change((s) => setPerson(s, id, { link: { id: made, at: Date.now(), ...(home ? { home } : {}) } })); return joinUrl(made);
@@ -988,14 +990,17 @@ const acts = {
   sharebook(d) { dialog("Share a cook book", `<div class="pick">${openBooks().filter(([, b]) => !b.of).map(([k, b]) => { const on2 = (b.with || []).includes(d.id); return `<button class="mini" data-act="bookwith" data-book="${esc(k)}" data-id="${esc(d.id)}" aria-pressed="${on2}">${cover(recipesIn(b))}<span>${esc(b.name)}</span>${icon(on2 ? "check" : "plus")}</button>`; }).join("")}</div>`); },
   bookwith(d) { toggleShare(d.book, d.id); acts.sharebook(d); },
   invite: (d) => invite(d.id),
-  async copylink(d, b) {
+  copylink(d) { const name = store.state.people[d.id]?.name; return acts.copyurl(() => linkFor(d.id), { copied: `Link copied. Send it to ${name} in any chat.`, title: `Invite ${esc(name)}`, text: `Copy this link and send it to ${esc(name)}. It works once, for 14 days.` }); },
+  copyall(d) { return acts.copyurl(async () => { const id = await account.openLink(!!d.fresh); store.change((s) => setApp(s, "friendlink", { on: true })); return joinUrl(id); }, { copied: `${d.fresh ? "New link" : "Link"} copied. Send it to all your friends.`, title: "Your link", text: "Copy this link and send it to all your friends." }); },
+  newlink() { dialog("Make a new link?", `<p>The old one stops working for people who haven't joined yet. The friends you have stay your friends.</p><button class="btn" data-act="copyall" data-fresh="1">Make and copy</button> <button class="btn light" data-act="close">Keep this one</button>`); },
+  async copyurl(make, say) {
     if (!account.live) return toast("Invitation links work on the live site, not in this preview.");
-    const name = store.state.people[d.id].name, link = linkFor(d.id), done = () => { if ($("#dlg").open) $("#dlg").close(); render(); toast(`Link copied. Send it to ${name} in any chat.`); };
+    const link = make(), done = () => { if ($("#dlg").open) $("#dlg").close(); render(); toast(say.copied); };
     try { // Safari only lets a press copy something that isn't there yet when it gets the promise
       if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ "text/plain": link.then((t) => new Blob([t], { type: "text/plain" })) })]); else await navigator.clipboard.writeText(await link); done();
     } catch {
       let url; try { url = await link; } catch (e) { return toast(e?.code === "many" ? "You've made a lot of invitations today. Try again tomorrow." : "The link couldn't be made. Check your connection and try again."); }
-      dialog(`Invite ${esc(name)}`, `<p>Copy this link and send it to ${esc(name)}. It works once, for 14 days.</p><input class="field" readonly aria-label="Invitation link" value="${esc(url)}">`); $("#dlg .field").select();
+      render(); dialog(say.title, `<p>${say.text}</p><input class="field" readonly aria-label="Invitation link" value="${esc(url)}">`); $("#dlg .field").select();
     }
   },
   seeinvite(d) {
@@ -1434,6 +1439,8 @@ async function invitedIn() {
   const id = /^#join-(.+)/.exec(location.hash)?.[1]; if (!id || !cloud.on || !store.ready || !signedIn()) return; history.replaceState(null, "", "#home"); render();
   const x = await account.invitation(id).catch(() => null); if (!signedIn()) return;
   if (!x) return void toast("This invitation has run out. Ask for a new one.");
+  if (x.mine) return void toast("This is your own link. Send it to your friends.");
+  if (x.known && !x.home) { go("#settings-friends"); return void toast(`You and ${x.from} are already friends`); }
   if (x.home && homely()) return void dialog(`${esc(x.from)} wants to cook together`, `<p>You already share a home with ${esc(atHomeNames())}. One person can be in one home, so leave that one first.</p><a class="btn" href="#settings-friends">Your home</a>`);
   dialog(`${esc(x.from)} ${x.home ? "wants to cook together" : "invited you"}`, `<p>${x.home ? "You'll share your recipes, cook books, week and shopping list. You each keep your own profile, ratings, diet and notes." : x.book ? `Become friends and fill “${esc(x.book)}” together.` : "Become friends and see each other's recipes."}</p><button class="btn" data-act="accept" data-id="${esc(id)}" data-from="${esc(x.from)}" ${x.home ? 'data-home="1"' : ""}>${x.home ? "Cook together" : "Accept"}</button>`);
 }

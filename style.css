@@ -571,3 +571,4 @@ html{transition:background-color .55s cubic-bezier(.4,0,.2,1)}
 :root{--foot:env(safe-area-inset-bottom,0px)}.bar{padding-bottom:calc(14px + var(--foot))}.ideas{padding-bottom:var(--foot)}.binzone{bottom:calc(14px + var(--foot))}#dlg .bar{padding-bottom:14px}#toast{margin-bottom:var(--foot)}main::after{content:"";display:block;height:var(--foot)}
 @media(orientation:landscape){body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}}
 @media print{main::after{display:none}}
+.forall{margin-top:26px;max-width:none}.forall h3{font-size:20px;margin-bottom:6px}.forall p{color:var(--soft)}.forall+.personf{margin-top:30px}

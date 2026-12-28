@@ -188,7 +188,8 @@ const cloud = (() => {
         keepPass(await ask("/auth/v1/token?grant_type=password", { body: { email, password } }).catch((e) => { throw why(e); }));
         try { await enter(false); } catch (e) { keepPass(null); throw why(e); } await guest();
       },
-      async invitation(id) { if (!uuid(id)) return null; const x = await ask("/rest/v1/rpc/see_invite", { body: { invite: id } }); return x && { ...x, face: goodFace(x.face) }; },
+      async invitation(id) { if (!uuid(id)) return null; const x = await (pass ? mine : ask)("/rest/v1/rpc/see_invite", { body: { invite: id } }); return x && { ...x, face: goodFace(x.face) }; },
+      async openLink(fresh) { const id = await rpc("my_link", { fresh: !!fresh }); if (!uuid(id)) throw no("busy"); return id; }, // one link for all friends
       async link(email, book, home) { // an invitation without an email, for a link they send themselves
         const x = await rpc("make_invite", { to_email: email || "", book_id: book || null, as_home: !!home }).catch((e) => { throw no(/too many/.test(e.said) ? "many" : "busy", e.status); }); if (!uuid(x?.id)) throw no("busy"); return x.id;
       },
@@ -200,7 +201,7 @@ const cloud = (() => {
     store.save = save;
     store.start = async () => { if (!pass) return open(session(emptyState(), false)); await enter(true).catch(() => { if (!store.ready) leave(); }); };
     addEventListener("online", () => { slow = 2000; flush(); });
-    addEventListener("visibilitychange", () => { if (document.hidden) return void flush(); if (pass && store.ready && Date.now() - pulled > 2e4) catchUp().catch(() => {}); if (pass && store.ready && Date.now() - met > (Object.values(own.people).some((p) => !p.off && !p.uid && (p.sent || p.link)) ? MIN / 2 : 10 * MIN)) friends().catch(() => {}); });
+    addEventListener("visibilitychange", () => { if (document.hidden) return void flush(); if (pass && store.ready && Date.now() - pulled > 2e4) catchUp().catch(() => {}); if (pass && store.ready && Date.now() - met > (own.app.friendlink || Object.values(own.people).some((p) => !p.off && !p.uid && (p.sent || p.link)) ? MIN / 2 : 10 * MIN)) friends().catch(() => {}); });
     setInterval(() => { if (pass && store.ready && !document.hidden && (atHome.mates.length || atHome.books.length) && Date.now() - pulled > 2e4) catchUp().catch(() => {}); }, 25000); // someone at home may be cooking too
     addEventListener("storage", (e) => { if (e.key === KEY && read(KEY)?.id !== pass?.id) location.reload(); else if (e.key === KEY) pass = read(KEY); }); // signed in or out in another tab
   }

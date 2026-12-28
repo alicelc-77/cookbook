@@ -25,7 +25,10 @@ create table if not exists public.invites (
   taken_at timestamptz
 );
 alter table public.invites alter column email drop not null; -- a friend who is asked to share a home needs no address
-alter table public.invites add column if not exists kind text not null default 'friend' check (kind in ('friend', 'home'));
+alter table public.invites add column if not exists kind text not null default 'friend';
+alter table public.invites drop constraint if exists invites_kind_check;
+alter table public.invites add constraint invites_kind_check check (kind in ('friend', 'home', 'open')); -- open: one link for all friends, until its owner makes a new one
+create unique index if not exists invites_open on public.invites (sender) where kind = 'open';
 create index if not exists invites_sender on public.invites (sender, made_at);
 create index if not exists invites_taken on public.invites (taken_by);
 
@@ -76,18 +79,33 @@ declare me uuid := auth.uid(); made uuid; title text;
 begin
   if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0)); -- two at once can't both be the last of the day
-  if (select count(*) from public.invites i where i.sender = me and i.made_at > now() - interval '1 day') >= 15 then raise exception 'too many invitations today'; end if;
+  if (select count(*) from public.invites i where i.sender = me and i.kind <> 'open' and i.made_at > now() - interval '1 day') >= 15 then raise exception 'too many invitations today'; end if;
   if not as_home then select d.doc ->> 'name' into title from public.docs d where d.owner = me and d.part = 'books' and d.id = book_id; end if;
   insert into public.invites (sender, email, book, kind) values (me, nullif(lower(trim(to_email)), ''), left(title, 60), case when as_home then 'home' else 'friend' end) returning id into made;
   return json_build_object('id', made, 'book', title, 'home', as_home, 'sender', (select d.doc ->> 'name' from public.docs d where d.owner = me and d.part = 'app' and d.id = 'profile'));
 end $$;
 
--- What the page behind the link shows. Whoever has the link may see it, for 14 days or until somebody joined with it.
+-- My one link for all friends. A fresh one makes the old one stop working; who joined with it stays a friend.
+create or replace function public.my_link(fresh boolean default false) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); made uuid;
+begin
+  if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  if fresh then delete from public.invites i where i.sender = me and i.kind = 'open'; end if;
+  select i.id into made from public.invites i where i.sender = me and i.kind = 'open';
+  if made is null then insert into public.invites (sender, kind) values (me, 'open') returning id into made; end if;
+  return made;
+end $$;
+
+-- What the page behind a link shows. Whoever has the link may see it, for 14 days or until somebody joined with it, and the link for
+-- all friends always.
 create or replace function public.see_invite(invite uuid) returns json
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('from', left(coalesce(p.doc ->> 'name', 'A friend'), 40), 'face', p.doc ->> 'me', 'book', i.book, 'email', i.email, 'home', i.kind = 'home')
+  select json_build_object('from', left(coalesce(p.doc ->> 'name', 'A friend'), 40), 'face', p.doc ->> 'me', 'book', i.book, 'email', i.email, 'home', i.kind = 'home',
+    'mine', coalesce(i.sender = auth.uid(), false), 'known', exists (select 1 from public.friends f where f.a = least(auth.uid(), i.sender) and f.b = greatest(auth.uid(), i.sender)))
   from public.invites i left join public.docs p on p.owner = i.sender and p.part = 'app' and p.id = 'profile'
-  where i.id = invite and i.taken_by is null and i.made_at > now() - interval '14 days'
+  where i.id = invite and (i.kind = 'open' or i.taken_by is null and i.made_at > now() - interval '14 days')
 $$;
 
 create or replace function public.take_invite(invite uuid) returns boolean
@@ -95,8 +113,10 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); host uuid; what text; place uuid; mine uuid;
 begin
   if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  select i.sender into host from public.invites i where i.id = invite and i.kind = 'open' and i.sender <> me;
+  if host is not null then insert into public.friends (a, b) values (least(me, host), greatest(me, host)) on conflict do nothing; return true; end if;
   update public.invites i set taken_by = me, taken_at = now()
-    where i.id = invite and i.sender <> me and i.taken_by is null and i.made_at > now() - interval '14 days' returning i.sender, i.kind into host, what;
+    where i.id = invite and i.kind <> 'open' and i.sender <> me and i.taken_by is null and i.made_at > now() - interval '14 days' returning i.sender, i.kind into host, what;
   if host is null then return false; end if;
   insert into public.friends (a, b) values (least(me, host), greatest(me, host)) on conflict do nothing;
   if what <> 'home' then return true; end if;
@@ -117,7 +137,8 @@ end $$;
 -- My friends, with the address I invited them at, so that the app finds them in its list.
 create or replace function public.my_friends() returns table (id uuid, name text, face text, mail text)
 language sql stable security definer set search_path = '' as $$
-  select f.id, left(p.doc ->> 'name', 40), p.doc ->> 'me', (select i.email from public.invites i where i.sender = auth.uid() and i.taken_by = f.id order by i.taken_at desc limit 1)
+  select f.id, left(p.doc ->> 'name', 40), p.doc ->> 'me', (select i.email from public.invites i where i.sender = auth.uid() and i.email is not null
+    and (i.taken_by = f.id or i.email = (select lower(u.email) from auth.users u where u.id = f.id)) order by i.taken_at desc nulls last limit 1)
   from (select case when a = auth.uid() then b else a end as id from public.friends where auth.uid() in (a, b)) f
   left join public.docs p on p.owner = f.id and p.part = 'app' and p.id = 'profile'
 $$;
@@ -265,5 +286,5 @@ create or replace function public.awake() returns boolean language sql stable se
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.see_invite(uuid), public.awake() to anon, authenticated;
-grant execute on function public.make_invite(text, text, boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid),
+grant execute on function public.make_invite(text, text, boolean), public.my_link(boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid),
   public.my_home(), public.near_docs(timestamptz), public.near_save(uuid, text, text, jsonb), public.edit_book(uuid, text, jsonb, text[], text[]), public.share_book(text, uuid[]), public.leave_home() to authenticated;

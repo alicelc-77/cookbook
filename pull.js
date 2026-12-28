@@ -41,7 +41,7 @@ const motion = (() => {
 })();
 
 // The characters of the avatars, drawn here with their eyes on the page below them.
-const SKIN = { purple: "#5C2FCD", violet: "#7D58D9", lime: "#BBFF00", orange: "#FF6200", green: "#589924", rose: "#835462", black: "#1B1215" };
+const SKIN = { purple: "#5C2FCD", violet: "#7D58D9", lime: "#BBFF00", orange: "#FF6200", green: "#589924", rose: "#835462", brown: "#762D00", black: "#1B1215" };
 const EYES = { // of each shape: the two eyes, the pupils in them, and the frame
   tall: [[54.4, 35.1], 48.4, 7.6, 16.7, 5.6, 8.6, 5.6, [14.79, 16.2, 64.43, 61.17]], small: [[54.5, 35.4], 40.8, 8.5, 7.1, 5, 4.2, 2.6, [14.79, 16.2, 64.43, 61.17]],
   round: [[67.5, 37.5], 47.2, 13.5, 13.5, 8.8, 8.8, 4.2, [22.97, 19, 59.03, 58]], side: [[58.9, 32.1], 40, 12.1, 6.3, 4.4, 4.1, 2, [19, 19, 63, 58]],

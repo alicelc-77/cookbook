@@ -13,7 +13,7 @@ In Vercel, import this repository, keep the settings as they are, and deploy. Ev
 
 ## Accounts, friends and homes
 
-Everyone has an account in a free Supabase project (`cloud.js`, `supabase/schema.sql`). Friends see each other's recipes. People who cook together
+Everyone has an account in a free Supabase project (`cloud.js`, `supabase/schema.sql`). Friends see each other's recipes, and join with one link for everyone or an invitation of their own. People who cook together
 share a home: one set of recipes and cook books, one week and one shopping list (`home.js`).
 
 ## Recipes from a video, and translation
