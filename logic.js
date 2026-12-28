@@ -257,7 +257,7 @@ const timesPlanned = (state, id) =>
 // Energy at rest: Mifflin-St Jeor (1990). "x" is the middle of its two versions. Exercise multiplies it by 1.4 to 2.
 // Fat is 30% of the energy and fibre 25 g, within EFSA's values for adults. Protein goes by body weight, counted
 // up to a BMI of 25, and carbs are the rest.
-const DIET = { body: "x", move: "1", goal: "keep", rest: "yes" };
+const DIET = { body: "x", move: "1", goal: "keep", rest: "yes", eat: "all", gluten: "fine" };
 const NUTRIENTS = ["kcal", "protein", "carbs", "fat", "fibre"];
 function dietNeeds(diet = {}) {
   const d = { ...DIET, ...diet }, kg = +d.kg, cm = +d.cm, age = +d.age;

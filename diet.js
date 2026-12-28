@@ -31,7 +31,7 @@ const eaten = (i, g, r) => (foodOf(i.name)?.[2] === "oil" ? Math.min(g, (/frying
 function servingOf(r) {
   if (r.nutrition?.kcal != null && r.nutrition.protein != null && !(r.changed && !r.nutrition.own)) return { ...r.nutrition };
   const known = r.ingredients.map((i) => [i, gramsOf(i)]).filter(([, g]) => g); if (known.length < 2 || !r.serves) return null;
-  return known.reduce((sum, [i, g]) => plusOf(sum, valuesIn(foodOf(i.name)?.[1] || [30, 1.5, 5, 0.3, 2], eaten(i, g, r)), 1 / r.serves), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, about: true });
+  return known.reduce((sum, [i, g]) => plusOf(sum, valuesIn(i.v || foodOf(i.name)?.[1] || [30, 1.5, 5, 0.3, 2], eaten(i, g, r)), 1 / r.serves), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, about: true });
 }
 // What can be added: name, values, the most that makes sense in one serving, diet it breaks (1 vegan, 2 vegetarian), kitchen
 const ADD = [
@@ -68,7 +68,7 @@ const LIGHTER = [
 function lighterWays(r, picks = []) {
   const vegan = r.tags?.diet?.includes("Vegan"), found = [];
   r.ingredients.forEach((i, n) => {
-    const name = plain(i.name), w = LIGHTER.find((w) => w.find.test(name) && !(vegan && w.breaks) && (!w.for || w.for(r, i))); if (!w) return;
+    if (i.light) return; const name = plain(i.name), w = LIGHTER.find((w) => w.find.test(name) && !(vegan && w.breaks) && (!w.for || w.for(r, i))); if (!w) return;
     const food = foodOf(i.name), g = gramsOf(i) ?? (w.spoon ? 12 * r.serves : null); if (!food || !g) return;
     const old = valuesIn(food[1], eaten(i, g, r) / r.serves); if (old.fat < (w.least || 4)) return;
     let next; const { prep } = i;
@@ -97,7 +97,7 @@ function dietRecipe(r, need, adds = [], picks = []) {
   const side = ["Drink", "Basics", "Dessert"].some((d) => r.tags?.dish?.includes(d)); let now = { ...from };
   const first = r, ways = side ? [] : lighterWays(r, picks), lighter = ways.filter((w) => w.on || from.fat > need.fat * 0.6); // a light dish needs no swaps
   for (const w of lighter) if (w.on) { now = plusOf(now, w.diff); for (const [n, next] of w.rows) r = { ...r, ingredients: r.ingredients.map((i, k) => (k === n ? next : i)) }; }
-  const items = r.ingredients.map((i, n) => { const o = first.ingredients[n]; return i === o ? { ...i } : { ...i, light: true, ...(i.name !== o.name && { instead: o.name }), ...(i.qty !== o.qty && o.qty != null && i.unit === o.unit && { was: o.qty }) }; }), rows = r.ingredients.map((i, n) => ({ n, i, g: gramsOf(i), food: foodOf(first.ingredients[n].name) })).map((x) => (x.i.v ? { ...x, food: [x.food[0], x.i.v, x.food[2], x.food[3]] } : x)).filter((x) => x.g && x.food), changes = [];
+  const items = r.ingredients.map((i, n) => { const o = first.ingredients[n]; return i === o ? { ...i } : { ...i, light: true, ...(i.name !== o.name && { instead: o.name }), ...(i.qty !== o.qty && o.qty != null && i.unit === o.unit && { was: o.qty }) }; }), rows = r.ingredients.map((i, n) => ({ n, i, g: gramsOf(i), food: foodOf(first.ingredients[n].name) })).map((x) => (x.i.v ? { ...x, food: [x.food?.[0], x.i.v, x.food?.[2] || "", x.food?.[3]] } : x)).filter((x) => x.g && x.food), changes = [];
   if (side) return { from, now, items, changes, options: [], lighter, side };
   const change = (x, factor) => { // changes an amount to something you can weigh, and counts what really changed
     const old = items[x.n].qty, qty = tidyQty(old * factor, x.i.unit || ""), diff = valuesIn(x.food[1], (x.g * (qty / x.i.qty - old / x.i.qty)) / r.serves); if (qty === old) return;

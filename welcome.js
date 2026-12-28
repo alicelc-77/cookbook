@@ -6,6 +6,8 @@ const account = {
   id: (email) => [...email.trim().toLowerCase()].reduce((n, c) => Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261).toString(36),
   async signUp(email) { if (store.saved(account.id(email))) throw { code: "taken" }; const n = email.split(/[@+._\d-]/)[0].slice(0, 24); store.begin(account.id(email), n && n[0].toUpperCase() + n.slice(1)); },
   async logIn(email) { const id = account.id(email); await store.open(store.saved(id) ? id : ""); }, async sendCode(email) {}, async newPassword(password) {},
+  // Who an invitation is from: { from, face, book, email }, or null when it has run out. Sending one: { sent } or an error.
+  async invitation(id) { return null; }, async invite(email, book) { throw { code: "off" }; },
   async check(email, code) { if (code !== account.CODE) throw { code: "wrong" }; },
 };
 const LONG = 12; // letters a password needs at least
@@ -48,14 +50,17 @@ const door = (() => {
   const email = (v = "") => `<div class="in"><label for="mail">Email</label><input id="mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email" value="${esc(v)}" aria-describedby="oops"></div>`;
   const password = (label, fresh) => `<div class="in"><label for="pass">${label}</label><span class="hide"><input id="pass" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" aria-describedby="${fresh ? "long oops" : "oops"}"><button type="button" class="eye" aria-label="Show password" aria-pressed="false">${eye}</button></span>${fresh ? `<small id="long"><i><b></b></i><span>At least ${LONG} characters. A few words work well.</span></small>` : ""}</div>`;
   const oops = `<p class="doops" id="oops" role="alert"></p>`, demo = (t) => (account.live ? "" : `<p class="demo">${t}</p>`);
+  let guest = null; // the invitation someone came in with
   const FORMS = {
+    join: () => guest ? `<img class="host" src="assets/me-${esc(guest.face)}.svg" alt=""><h1>${esc(guest.from)} invited you to Cook&nbsp;Book</h1><p class="lead2">${guest.book ? `Make your own cook book, and fill “${esc(guest.book)}” together.` : "Make your own cook book, and swap recipes."}</p>${email(guest.email || mail)}${password("Password", true)}${oops}<button class="dbtn">Join ${esc(guest.from)}</button><p class="alt"><span>Already have an account?</span><a href="#login">Sign in</a></p>`
+      : `<h1>This invitation has run out</h1><p class="lead2">Ask your friend for a new one, or start a cook book of your own.</p><a class="dbtn" href="#signup">Create a cook book</a><p class="alt"><span>Already have an account?</span><a href="#login">Sign in</a></p>`,
     login: () => `${email(mail)}${password("Password")}${oops}<button class="dbtn">Sign in</button><p class="alt">${account.codes ? `<a href="#forgot">Forgot password?</a>` : "<span>New here?</span>"}<a href="#signup">Sign up</a></p>`,
     signup: () => `<h1>Create your account</h1>${email(mail)}${password("Password", true)}${oops}<button class="dbtn">${account.codes ? "Send me a code" : "Create my cook book"}</button><p class="alt"><span>Already have an account?</span><a href="#login">Sign in</a></p>`,
     code: () => `<h1>Check your email</h1><p class="lead2">Type the 6 numbers we sent to <b>${esc(mail)}</b></p><div class="code"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Code of 6 numbers" aria-describedby="oops"><div aria-hidden="true">${"<i></i>".repeat(6)}</div></div>${oops}<p class="alt"><button type="button" class="again" disabled></button><a href="#${why === "signup" ? "signup" : "forgot"}">Change email</a></p>${demo(`No email is sent yet. The code is <b>${account.CODE}</b>.`)}`,
     forgot: () => `<h1>Forgot your password?</h1><p class="lead2">We'll email you a code to choose a new one.</p>${email(mail)}${oops}<button class="dbtn">Send me a code</button><p class="alt"><a href="#login">Back to sign in</a></p>`,
     newpass: () => `<h1>Choose a new password</h1>${password("New password", true)}${oops}<button class="dbtn">Save and sign in</button>`,
   };
-  const form = (name) => { el.className = "lime gate"; el.innerHTML = `<a class="dback" href="#${name === "login" || name === "signup" ? "start" : name === "code" && why === "signup" ? "signup" : name === "code" ? "forgot" : "login"}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><div class="mid">${logo(false)}<form class="dform" data-form="${name}" novalidate>${FORMS[name]()}</form></div>`; if (name === "code") again(60); const first = $(name === "code" ? "#code" : "input"); if (first && matchMedia("(hover:hover)").matches || name === "code") first.focus({ preventScroll: true }); };
+  const form = (name) => { el.className = "lime gate"; el.innerHTML = `<a class="dback" href="#${["login", "signup", "join"].includes(name) ? "start" : name === "code" && why === "signup" ? "signup" : name === "code" ? "forgot" : "login"}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><div class="mid">${logo(false)}<form class="dform" data-form="${name}" novalidate>${FORMS[name]()}</form></div>`; if (name === "code") again(60); const first = $(name === "code" ? "#code" : "input"); if (first && matchMedia("(hover:hover)").matches || name === "code") first.focus({ preventScroll: true }); };
   function again(s) { clearInterval(timer); const b = $(".again"), say = () => { b.disabled = s > 0; b.textContent = s > 0 ? `Send again in ${s} s` : "Send a new code"; if (s-- <= 0) clearInterval(timer); }; say(); timer = setInterval(() => (b.isConnected ? say() : clearInterval(timer)), 1000); }
   const no = (text, field) => { $("#oops").textContent = text; const box = field && $(field); if (box) { box.setAttribute("aria-invalid", "true"); box.focus(); } };
   const WHY = { wrong: "That code isn't right. Check the last email we sent.", late: "That code is too old. Ask for a new one.", login: "That email and password don't go together.", many: "Too many tries. Wait a few minutes.", taken: "There is already a cook book with this email. Sign in instead.", other: "Something went wrong. Try again." };
@@ -64,10 +69,10 @@ const door = (() => {
     if (busy) return; const name = f.dataset.form, m = $("#mail")?.value.trim(), p = $("#pass")?.value; $("#oops").textContent = ""; f.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
     if (m !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) return no("Type your email, like name@example.com", "#mail");
     if (p !== undefined && !p) return no("Type your password", "#pass");
-    if ((name === "signup" || name === "newpass") && p.length < LONG) return no(`Your password needs ${LONG - p.length} more ${LONG - p.length === 1 ? "character" : "characters"}.`, "#pass");
+    if (["signup", "join", "newpass"].includes(name) && p.length < LONG) return no(`Your password needs ${LONG - p.length} more ${LONG - p.length === 1 ? "character" : "characters"}.`, "#pass");
     if (m) mail = m; busy = true; f.classList.add("busy");
     try {
-      if (name === "signup") { await account.signUp(mail, p); if (!account.codes) return done("Your cook book is ready"); why = "signup"; to("#code"); }
+      if (name === "signup" || name === "join") { await account.signUp(mail, p); if (!account.codes) return done(name === "join" ? `You and ${guest.from} are friends now` : "Your cook book is ready"); why = "signup"; to("#code"); }
       else if (name === "forgot") { await account.sendCode(mail); why = "forgot"; to("#code"); }
       else if (name === "login") { await account.logIn(mail, p); done("Welcome back"); }
       else if (name === "newpass") { await account.newPassword(p); done("New password saved"); }
@@ -78,6 +83,11 @@ const door = (() => {
     } catch (e) {
       no(WHY[e?.code] || WHY.other, name === "code" ? "#code" : e?.code === "taken" ? "#mail" : "#pass"); const c = $(".code"); if (c) { c.classList.remove("no"); void c.offsetWidth; c.classList.add("no"); $("#code").value = ""; cells(); }
     } finally { busy = false; f.classList.remove("busy"); }
+  }
+  // The invitation is looked up first. Until then there is only the logo, so that nothing jumps.
+  function join(name) {
+    el.className = "lime gate"; el.innerHTML = `<div class="mid">${logo(false)}<p class="lead2" role="status">Opening your invitation</p></div>`;
+    account.invitation(name.slice(5)).catch(() => null).then((x) => { if (now !== name) return; guest = x; account.guest = x && { ...x, id: name.slice(5) }; form("join"); });
   }
   const to = (h) => { location.hash = h; };
   function done(text) { mail = ""; why = "signup"; at = 0; door.onin(text); }
@@ -121,10 +131,10 @@ const door = (() => {
   el.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) slide(at + (dx < 0 ? 1 : -1)); }, { passive: true });
 
   return {
-    crew: (ground) => CREW[ground], onin() {}, is: (name) => name === "start" || name === "welcome" || (Object.hasOwn(FORMS, name) && (account.codes || !["code", "forgot", "newpass"].includes(name))),
+    crew: (ground) => CREW[ground], onin() {}, is: (name) => name === "start" || name === "welcome" || name.startsWith("join-") || (name !== "join" && Object.hasOwn(FORMS, name) && (account.codes || !["code", "forgot", "newpass"].includes(name))),
     show(name, ground) {
       if (name === now) return; if (name === "code" && !mail) return void location.replace("#signup"); if (name === "newpass" && why !== "ready") return void location.replace("#forgot");
-      clearInterval(timer); el.hidden = false; if (name === "start") { at = 0; start(ground); } else if (name === "welcome") welcome(); else form(name); scrollTo({ top: 0, behavior: "instant" }); now = name; if (name === "code") cells(); document.documentElement.classList.add("out");
+      clearInterval(timer); el.hidden = false; if (name === "start") { at = 0; start(ground); } else if (name === "welcome") welcome(); else if (name.startsWith("join-")) join(name); else form(name); scrollTo({ top: 0, behavior: "instant" }); now = name; if (name === "code") cells(); document.documentElement.classList.add("out");
     },
     hide() { if (!now) return; now = null; clearInterval(timer); el.hidden = true; el.innerHTML = ""; document.documentElement.classList.remove("out"); },
   };
