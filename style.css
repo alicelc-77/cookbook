@@ -567,3 +567,7 @@ html{transition:background-color .55s cubic-bezier(.4,0,.2,1)}
 @media(max-width:760px){#door.start .mid .dlogo{width:min(52vw,210px)}#door .mid .dlogo{width:132px;height:85px}#door .dl,#door .dl img{width:78px;height:50px}
 #door .art{width:min(100%,38svh,400px)}#door .slide{gap:14px;padding-top:6px}#door .wlink{padding:12px 18px 9px;gap:8px;bottom:-3%}#door .say h1{font-size:clamp(32px,9.4vw,46px)}#door>footer{gap:6px;padding-top:4px}}
 .firsts .more1{gap:4px 24px}.row .link{margin-top:2px}.nothing .link{margin-top:0}
+/* The page runs to the edge of the phone (viewport-fit=cover), so what stays put keeps clear of the bar at the bottom, and of the notch on its side. */
+:root{--foot:env(safe-area-inset-bottom,0px)}.bar{padding-bottom:calc(14px + var(--foot))}.ideas{padding-bottom:var(--foot)}.binzone{bottom:calc(14px + var(--foot))}#dlg .bar{padding-bottom:14px}#toast{margin-bottom:var(--foot)}main::after{content:"";display:block;height:var(--foot)}
+@media(orientation:landscape){body{padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}}
+@media print{main::after{display:none}}
