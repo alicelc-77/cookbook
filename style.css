@@ -42,7 +42,7 @@ a{color:inherit}a{text-decoration-style:wavy;text-decoration-thickness:1.5px;tex
 .search:focus-within{box-shadow:0 0 0 3px var(--base-black)}
 .end{display:flex;gap:14px;align-items:center;flex:none}
 
-#hero{position:relative;--bg:var(--lime);min-height:calc(100vh/var(--z,1));min-height:calc(100svh/var(--z,1));background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:50px 60px clamp(110px,12vh/var(--z,1),140px)}
+#hero{position:relative;--bg:var(--lime);min-height:calc(100vh/var(--z,1));min-height:calc(max(100dvh,var(--tall,0px))/var(--z,1));background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:50px 60px clamp(110px,12vh/var(--z,1),140px)}
 #hero .top{width:100%;display:flex;justify-content:space-between}
 #hero .logo{margin:auto 0 0}
 .find{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;max-width:868px;margin:clamp(60px,12.5vh/var(--z,1),140px) 0 0}
@@ -405,7 +405,7 @@ html{scroll-padding-top:calc(130px*var(--z,1))}.short1{display:none}.search inpu
 
 /* Before signing in: the introduction, then the forms of the Log in page in Figma. */
 .out #bar,.out #main,.out #menu{display:none}
-#door{--bg:var(--lime);--fg:var(--base-black);--act:var(--base-black);--on:var(--base-white);position:relative;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--fg);transition:background-color .55s cubic-bezier(.4,0,.2,1),color .35s;overflow:hidden;display:flex;flex-direction:column}
+#door{--bg:var(--lime);--fg:var(--base-black);--act:var(--base-black);--on:var(--base-white);position:relative;min-height:100vh;min-height:max(100dvh,var(--tall,0px));background:var(--bg);color:var(--fg);transition:background-color .55s cubic-bezier(.4,0,.2,1),color .35s;overflow:hidden;display:flex;flex-direction:column}
 #door.orange{--bg:var(--orange)}#door.purple{--bg:var(--purple);--fg:var(--base-white);--act:var(--lime);--on:var(--base-black)}#door.black{--bg:var(--black-500);--fg:var(--base-white);--act:var(--lime);--on:var(--base-black)}
 #door :focus-visible{outline-color:var(--fg)}
 #door>header{display:flex;justify-content:space-between;align-items:center;padding:32px clamp(20px,4.5vw,72px) 0;position:relative;z-index:2}
