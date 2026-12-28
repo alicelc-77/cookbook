@@ -101,6 +101,11 @@ const door = (() => {
     if (e.target.closest(".again")) { const f = $("form"); $("#oops").textContent = ""; account.sendCode(mail).then(() => { if (f.isConnected) again(60); }, () => no(WHY.many)); }
   });
   // The characters take off when the mouse touches them: up, a salto or two in the air, and a soft landing. The ones beside them hop.
+  // The browser's own bars take the colour of the page, so that it fills the whole phone.
+  const tint = document.querySelector("meta[name=theme-color]"), paint = () => { const c = el.hidden ? "" : getComputedStyle(el).getPropertyValue("--bg").trim(); document.documentElement.style.backgroundColor = c; tint.content = c || "#ffffff"; };
+  new MutationObserver(paint).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
+  // A page that was open while Cook Book got a new version asks for pictures that are gone. It then loads itself again, once.
+  el.addEventListener("error", (e) => { if (e.target.tagName !== "IMG") return; try { if (sessionStorage.again) return; sessionStorage.again = 1; } catch { return; } location.reload(); }, true);
   let turnTo = 1;
   function salto(box, alone) {
     const img = box.firstElementChild; if (calm() || img.dataset.up) return; img.dataset.up = 1; turnTo = -turnTo;
@@ -113,6 +118,15 @@ const door = (() => {
     ], { duration: 1050 + Math.abs(spin) * .35 }).finished.catch(() => {}).then(() => { delete img.dataset.up; box.style.zIndex = ""; });
     if (!alone) for (const b of [box.previousElementSibling, box.nextElementSibling]) if (b && !b.firstElementChild.dataset.up) b.firstElementChild.animate([{ transform: "none" }, { transform: "translateY(-9%)" }, { transform: "none" }], { duration: 380, delay: 90, easing: "ease-out" });
   }
+  // A finger can't hover. So they jump for it: a few of them once the page is there, and all of them when a button is tapped, just before the next page.
+  let leaving = false, showing = 0;
+  const jumps = (order, gap) => order.forEach((n, i) => setTimeout(() => { const box = el.querySelectorAll(".crew span")[n]; if (box) salto(box, true); }, i * gap));
+  const greet = () => { clearTimeout(showing); if (!calm() && matchMedia("(hover:none)").matches) showing = setTimeout(() => { if (now === "start" && !leaving) jumps([1, 3, 2], 260); }, 1700); };
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".doors .dbtn"); if (!b || calm() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); if (leaving) return; leaving = true; clearTimeout(showing); hand.tick(); jumps([2, 1, 3, 0, 4], 70);
+    setTimeout(() => { leaving = false; if (now === "start") to(b.getAttribute("href")); }, 950);
+  });
   el.addEventListener("pointerover", (e) => { const box = e.target.closest(".crew span"); if (box && !box.contains(e.relatedTarget)) salto(box); });
   document.querySelector("#hero").addEventListener("pointerover", (e) => { const box = e.target.closest(".huddle span"); if (box && !box.contains(e.relatedTarget)) salto(box); });
   // The rule for a password shows while its field is in use. It leaves after a press has ended, so that the button under it stays put.
@@ -136,7 +150,7 @@ const door = (() => {
     crew: (ground) => CREW[ground], salto, onin() {}, is: (name) => name === "start" || name === "welcome" || name.startsWith("join-") || (name !== "join" && Object.hasOwn(FORMS, name) && (account.codes || !["code", "forgot", "newpass"].includes(name))),
     show(name, ground) {
       if (name === now) return; if (name === "code" && !mail) return void location.replace("#signup"); if (name === "newpass" && why !== "ready") return void location.replace("#forgot");
-      clearInterval(timer); el.hidden = false; if (name === "start") { at = 0; start(ground); } else if (name === "welcome") welcome(); else if (name.startsWith("join-")) join(name); else form(name); scrollTo({ top: 0, behavior: "instant" }); now = name; if (name === "code") cells(); document.documentElement.classList.add("out");
+      clearInterval(timer); el.hidden = false; if (name === "start") { at = 0; start(ground); greet(); } else if (name === "welcome") welcome(); else if (name.startsWith("join-")) join(name); else form(name); scrollTo({ top: 0, behavior: "instant" }); now = name; if (name === "code") cells(); document.documentElement.classList.add("out");
     },
     hide() { if (!now) return; now = null; clearInterval(timer); el.hidden = true; el.innerHTML = ""; document.documentElement.classList.remove("out"); },
   };

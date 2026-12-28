@@ -271,19 +271,21 @@ const until = (mask, m) => { while (has(mask, m + 1)) m++; return m % 12; };
 const PHOTOS = [["https://commons.wikimedia.org/wiki/File:Agedashi_dofu_by_dbdbrobot_in_Boston.jpg", "dbdbrobot", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Okonomiyaki_and_beer_by_tsc_traveler_in_Osaka.jpg", "tsc_traveler", "CC BY 2.0"]]; // the pictures of the onboarding that ask for a name
 const CREDIT = 'Seasons and tips: <a href="https://github.com/NunzioLangiulli/peak-season-database" target="_blank" rel="noopener">Peak Season Database</a> by Nunzio Langiulli, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, shortened, with data from <a href="https://www.eufic.org/en/explore-seasonal-fruit-and-vegetables-in-europe" target="_blank" rel="noopener">EUFIC</a>. Towns: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>, CC BY 4.0.';
 
-const blank = () => `<section class="nothing"><img src="${faceSrc()}" alt=""><h2>Your cook book is empty</h2><p>Paste a link, take a picture or write a recipe yourself.</p><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button></section>`; // before the first recipe
+// Wherever there are no recipes yet: somebody to cook with. In a cook book of one's own that means filling it together.
+const withFriend = (book, cls = "link") => (book ? `<button class="${cls}" data-act="share" data-id="${esc(book)}">Cook with a friend</button>` : `<a class="${cls}" href="#settings-friends">Cook with a friend</a>`);
+const blank = () => `<section class="nothing"><img src="${faceSrc()}" alt=""><h2>Your cook book is empty</h2><p>Paste a link, take a picture or write a recipe yourself.</p><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button>${withFriend()}</section>`; // before the first recipe
 
 // The landing until there is a recipe: the same page, with a link field where the search is and one place to drop the rest.
 const firsts = () => `<div class="firsts ${view.met ? "" : "hello"}"><h1>Add your first recipe</h1><p class="lead1">Start building your cookbook or just upload a recipe you love.</p>
     <form class="importf wayl" data-id="" novalidate><label for="from">From a link</label><div class="search">${icon("globe")}<input id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></div><button class="go" aria-label="Add this recipe"><b>Add</b>${icon("right")}</button><p class="oops" role="alert"></p></form>
     ${dropBox("", `<span class="peeks" aria-hidden="true">${door.crew(homeGround()).slice(0, 3).map((n) => `<img src="assets/me-${n}.svg" alt="">`).join("")}</span>`)}<p class="oops" id="photooops" role="alert"></p>
-    <div class="more1"><button class="nt" data-act="paste">From my notes</button><button class="nt" data-act="write">Write it myself</button></div></div>`;
+    <div class="more1"><button class="nt" data-act="paste">From my notes</button><button class="nt" data-act="write">Write it myself</button>${withFriend("", "nt")}</div></div>`;
 
 const pages = {
   home() {
     if (!RECIPES.length) return "";
     const row = ([id, b]) => `<section class="row"><div class="hd"><h2>${esc(b.name)}</h2>${badge(b.with)}<button class="round green" data-act="fill" data-id="${esc(id)}" aria-label="Add a recipe to ${esc(b.name)}">${icon("plus")}</button><a href="#book-${esc(id)}">See all</a></div>
-      ${recipesIn(b).length ? `<div class="strip">${recipesIn(b).map(card).join("")}</div>` : "<p>No recipes in this cook book yet. Press + to add some.</p>"}</section>`;
+      ${recipesIn(b).length ? `<div class="strip">${recipesIn(b).map(card).join("")}</div>` : `<p>No recipes in this cook book yet. Press + to add some.</p>${b.of ? "" : withFriend(id)}`}</section>`;
     const now = place() ? inSeason(PRODUCE, place().country, thisMonth()).filter((x) => !x.m.year) : [], top = place() ? RECIPES.filter((r) => fit4(r).fits).sort(bySeason()).slice(0, 8) : [];
     const season = place() ? `<section class="row seas"><div class="hd"><h2>In season in ${esc(place().city || inPlace())}</h2><a href="#seasons"><span class="long">Seasonal calendar</span><span class="short1">Calendar</span></a></div><div class="tags line">${now.slice(0, 14).map(({ p }) => `<a class="veg" href="#season-${p.id}"><picture class="cut ${tint(p.id)}"><img src="assets/veg/${p.id}.webp" alt=""></picture>${p.name}</a>`).join("")}</div>${top.length ? `<div class="strip">${top.map(card).join("")}</div>` : ""}</section>`
       : `<section class="ask1 seas"><div><h2>What is in season near you?</h2><p>Type your city and seasonal recipes come first.</p></div>${placeField()}</section>`;
@@ -297,7 +299,7 @@ const pages = {
   },
   favourites() {
     const favs = favourites(); if (!RECIPES.length) return blank();
-    return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a></div>`}`;
+    return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a>${withFriend()}</div>`}`;
   },
   cookbooks() {
     const kind = view.shelf || "", kinds = homely() ? [["", "All"], ["personal", "At home"], ["shared", "With friends"]] : [["", "All"], ["personal", "Personal"], ["shared", "Shared"]];
@@ -308,7 +310,7 @@ const pages = {
     const acts = [`<button class="btn" data-act="fill" data-id="${esc(id)}">${icon("plus")}Add recipes</button>`, ...(b.of ? [] : [`<button class="btn light" data-act="share" data-id="${esc(id)}">${icon("users")}Share</button>`]), ...(b.member ? [] : [`<button class="btn light" data-act="editbook" data-id="${esc(id)}">Rename or delete</button>`])].join("");
     const line = b.look ? `${both(ids.map((x) => esc(someone(store.state, x).name)))} fill this one. You can cook from it and save what you like.` : "";
     return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(rs, esc(b.name), `${line ? `<p class="seenby">${line}</p>` : ""}${b.look ? "" : `<div class="acts">${acts}</div>`}`, ids, b.look)}
-      ${rs.length ? `<div class="grid">${rs.map(card).join("")}</div>` : '<p class="none">Nothing in here yet.</p>'}`;
+      ${rs.length ? `<div class="grid">${rs.map(card).join("")}</div>` : `<div class="none"><h2>Nothing in here yet</h2>${b.of ? "" : `<p>Fill it yourself, or share it and fill it together.</p>${withFriend(id, "btn")}`}</div>`}`;
   },
   // A cook's own page: who, then their cook books and favourite recipes.
   cook(at) {
@@ -316,7 +318,7 @@ const pages = {
     const cooked = RECIPES.filter((r) => userOf(store.state, r).done).length;
     return `<div class="cook"><header style="--c:${GROUND[homeGround()]}"><img src="${faceSrc()}" alt=""><div><h1>${esc(p.name)}</h1><p>${count(RECIPES.length)} · ${cooked} cooked</p></div><a class="btn light" href="#settings-profile">${icon("edit")}Edit profile</a></header>
       <nav class="tabs" aria-label="${esc(p.name)}"><a href="#cook-books" ${tab === "books" ? 'aria-current="page"' : ""}>Cook books <small>${n}</small></a><a href="#cook-favourites" ${tab === "favourites" ? 'aria-current="page"' : ""}>Favourite recipes <small>${favs.length}</small></a><a href="#cook-all" ${tab === "all" ? 'aria-current="page"' : ""}>All recipes <small>${RECIPES.length}</small></a></nav>
-      ${tab === "books" ? `<div class="grid">${shelfOf()}<button class="new" data-act="newbook">${icon("plus")}New cook book</button></div>` : tab === "all" ? `<div class="grid">${[...RECIPES].sort((a, b) => a.title.localeCompare(b.title)).map(card).join("")}</div>` : favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a></div>`}</div>`;
+      ${tab === "books" ? `<div class="grid">${shelfOf()}<button class="new" data-act="newbook">${icon("plus")}New cook book</button></div>` : tab === "all" ? `<div class="grid">${[...RECIPES].sort((a, b) => a.title.localeCompare(b.title)).map(card).join("")}</div>` : favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a>${withFriend()}</div>`}</div>`;
   },
   settings(at) {
     const s = settings(), p = profile(), d = diet(), [shape, colour] = p.me.split("-"), ground = homeGround();

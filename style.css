@@ -405,7 +405,7 @@ html{scroll-padding-top:calc(130px*var(--z,1))}.short1{display:none}.search inpu
 
 /* Before signing in: the introduction, then the forms of the Log in page in Figma. */
 .out #bar,.out #main,.out #menu{display:none}
-#door{--bg:var(--lime);--fg:var(--base-black);--act:var(--base-black);--on:var(--base-white);position:relative;min-height:100vh;min-height:100svh;background:var(--bg);color:var(--fg);transition:background-color .55s cubic-bezier(.4,0,.2,1),color .35s;overflow:hidden;display:flex;flex-direction:column}
+#door{--bg:var(--lime);--fg:var(--base-black);--act:var(--base-black);--on:var(--base-white);position:relative;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--fg);transition:background-color .55s cubic-bezier(.4,0,.2,1),color .35s;overflow:hidden;display:flex;flex-direction:column}
 #door.orange{--bg:var(--orange)}#door.purple{--bg:var(--purple);--fg:var(--base-white);--act:var(--lime);--on:var(--base-black)}#door.black{--bg:var(--black-500);--fg:var(--base-white);--act:var(--lime);--on:var(--base-black)}
 #door :focus-visible{outline-color:var(--fg)}
 #door>header{display:flex;justify-content:space-between;align-items:center;padding:32px clamp(20px,4.5vw,72px) 0;position:relative;z-index:2}
@@ -562,3 +562,8 @@ body{position:relative}.folded{overscroll-behavior-y:none}
 #door .slide.on .wpin img{scale:1;transition:scale .45s cubic-bezier(.3,1.7,.5,1) .7s}#door .slide.on .wpin span{clip-path:inset(-4px 0 -10px 0);transition:clip-path .6s cubic-bezier(.5,0,.3,1) .85s}#door .slide.on .p1 img{transition-delay:1.8s}#door .slide.on .p1 span{transition-delay:1.95s}
 @media(max-width:760px){#door .wdish{font-size:18px}#door .wdish>div{padding:14px 16px 10px}#door .wstep{font-size:15px;padding:18px 16px 16px;gap:12px}#door .wpin{gap:9px;margin-top:10px}}
 .ava{width:60px;height:60px;object-fit:contain;flex:none}.pick .person>.ava{width:40px;height:40px}img.mono{border-radius:0;padding:0;object-fit:contain}img.big{border-radius:0;padding:0;width:84px;height:84px;object-fit:contain}
+/* The signed out pages on a phone: a smaller logo, and an introduction that fits without scrolling */
+html{transition:background-color .55s cubic-bezier(.4,0,.2,1)}
+@media(max-width:760px){#door.start .mid .dlogo{width:min(52vw,210px)}#door .mid .dlogo{width:132px;height:85px}#door .dl,#door .dl img{width:78px;height:50px}
+#door .art{width:min(100%,38svh,400px)}#door .slide{gap:14px;padding-top:6px}#door .wlink{padding:12px 18px 9px;gap:8px;bottom:-3%}#door .say h1{font-size:clamp(32px,9.4vw,46px)}#door>footer{gap:6px;padding-top:4px}}
+.firsts .more1{gap:4px 24px}.row .link{margin-top:2px}.nothing .link{margin-top:0}
