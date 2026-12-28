@@ -147,8 +147,9 @@ const cloud = (() => {
   }
 
   // Everybody who joined is a friend on both sides. Someone taken off the list here is taken off the server too.
+  let anew; // recipes of a friend that didn't come are asked for again
   async function friends(back) {
-    met = Date.now(); const rows = await rpc("my_friends"); if (!pass) return; const at = {};
+    met = Date.now(); let missing = false; const rows = await rpc("my_friends"); if (!pass) return; const at = {};
     store.change((s) => {
       for (const f of rows) {
         const known = Object.entries(s.people).find(([, p]) => p.uid === f.id) || Object.entries(s.people).find(([, p]) => !p.uid && p.mail && p.mail.toLowerCase() === f.mail), id = known ? known[0] : `p${f.id.replace(/\W/g, "").slice(0, 14)}`, p = known?.[1] || {};
@@ -159,7 +160,7 @@ const cloud = (() => {
       return s;
     });
     for (const id in theirs) if (!at[id]) delete theirs[id];
-    await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); })); seat(); store.state = lay(); store.onchange(); await settle();
+    await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { try { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); } catch { missing = true; } })); if (missing) { clearTimeout(anew); anew = setTimeout(() => { if (pass) friends().catch(() => {}); }, 15000); } seat(); store.state = lay(); store.onchange(); await settle();
   }
   const nameFor = (mail) => (mail ? mail.split("@")[0] : "A friend");
 

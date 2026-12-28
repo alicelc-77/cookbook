@@ -12,12 +12,15 @@ async function check(link) { // only the public web, so that a link can never re
   return u;
 }
 async function open(link) {
-  const signal = AbortSignal.timeout(9000);
+  const signal = AbortSignal.timeout(24000); let again = true;
   for (let hop = 0; hop < 5; hop++) {
-    const u = await check(link), res = await fetch(u, { redirect: "manual", signal, headers: { accept: "text/html", "user-agent": "CookBook/1.0 (recipe import)" } }).catch(() => { throw no(502, "missing"); });
+    const u = await check(link), res = await fetch(u, { redirect: "manual", signal, headers: { accept: "text/html", "user-agent": "CookBook/1.0 (recipe import)" } }).catch(() => { throw signal.aborted ? no(504, "slow") : no(502, "missing"); });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { link = new URL(res.headers.get("location"), u).href; continue; }
     if (res.status === 404 || res.status === 410) throw no(404, "missing");
-    if (!res.ok || !/html/.test(res.headers.get("content-type") || "")) throw no(502, "refused");
+    if (!res.ok) { // busy sites turn one visit away and answer the next, so it asks once more
+      console.error("import", u.hostname, res.status); await res.body?.cancel().catch(() => {}); if (!again) throw no(502, "refused"); again = false; await new Promise((r) => setTimeout(r, 900)); continue;
+    }
+    if (!/html/.test(res.headers.get("content-type") || "")) throw no(502, "refused");
     const parts = []; let size = 0;
     for await (const c of res.body) { size += c.length; if (size > MAX) break; parts.push(c); }
     return { html: Buffer.concat(parts).toString("utf8"), url: u.href };
@@ -36,6 +39,6 @@ module.exports = async (req, res) => {
     if (!recipe) throw no(422, film ? "video" : "none");
     res.setHeader("cache-control", "private, max-age=3600");
     res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, link: url }));
-  } catch (e) { res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused" })); }
+  } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused" })); }
 };
 Object.assign(module.exports, { inside, underVideo });
