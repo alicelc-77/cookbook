@@ -1,0 +1,56 @@
+<svg width="90" height="90" viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Avatar/Overachiever avatar">
+<g id="Star 2" filter="url(#filter0_f_0_1)">
+<path d="M34.0765 14.7475C39.5109 7.41064 50.4891 7.41064 55.9235 14.7475L58.9582 18.8444C60.616 21.0825 62.9213 22.7574 65.5621 23.6425L70.3963 25.2625C79.0534 28.1638 82.4458 38.6047 77.1474 46.0404L74.1888 50.1925C72.5725 52.4608 71.6919 55.1708 71.6663 57.9559L71.6193 63.0541C71.5352 72.184 62.6537 78.6368 53.9447 75.8955L49.0815 74.3647C46.4247 73.5285 43.5753 73.5285 40.9185 74.3647L36.0553 75.8955C27.3463 78.6368 18.4647 72.184 18.3807 63.0541L18.3337 57.9559C18.3081 55.1708 17.4275 52.4608 15.8112 50.1925L12.8526 46.0404C7.55417 38.6047 10.9466 28.1638 19.6037 25.2626L24.4379 23.6425C27.0787 22.7574 29.384 21.0825 31.0418 18.8444L34.0765 14.7475Z" fill="url(#paint0_linear_0_1)"/>
+</g>
+<g id="Frame 57853">
+<g id="Group 35099">
+<g id="Ellipse 236">
+<ellipse cx="34.239" cy="41.9248" rx="7.250" ry="15.936" fill="white"/>
+<mask id="stroke0_0_1" fill="white">
+<path d="M42.4781 41.9248C42.4781 51.2721 38.7893 58.8496 34.239 58.8496C29.6887 58.8496 26 51.2721 26 41.9248C26 32.5775 29.6887 25 34.239 25C38.7893 25 42.4781 32.5775 42.4781 41.9248Z"/>
+</mask>
+<ellipse cx="34.239" cy="41.9248" rx="8.23904" ry="16.9248" stroke-width="5.72748" stroke="black" mask="url(#stroke0_0_1)"/>
+</g>
+<g id="Ellipse 237">
+<ellipse cx="36.5219" cy="41.9995" rx="5.95594" ry="12.2348" fill="black"/>
+<mask id="stroke1_0_1" fill="white">
+<path d="M42.4778 41.9995C42.4778 48.7566 39.8112 54.2343 36.5219 54.2343C33.2325 54.2343 30.5659 48.7566 30.5659 41.9995C30.5659 35.2424 33.2325 29.7647 36.5219 29.7647C39.8112 29.7647 42.4778 35.2424 42.4778 41.9995Z"/>
+</mask>
+<ellipse cx="36.5219" cy="41.9995" rx="5.95594" ry="12.2348" stroke-width="5.72748" stroke="black" mask="url(#stroke1_0_1)"/>
+</g>
+</g>
+<g id="Group 35100">
+<g id="Ellipse 236_2">
+<ellipse cx="52.6028" cy="41.9248" rx="7.250" ry="15.936" fill="white"/>
+<mask id="stroke2_0_1" fill="white">
+<path d="M60.8419 41.9248C60.8419 51.2721 57.1531 58.8496 52.6028 58.8496C48.0525 58.8496 44.3638 51.2721 44.3638 41.9248C44.3638 32.5775 48.0525 25 52.6028 25C57.1531 25 60.8419 32.5775 60.8419 41.9248Z"/>
+</mask>
+<ellipse cx="52.6028" cy="41.9248" rx="8.23904" ry="16.9248" stroke-width="5.72748" stroke="black" mask="url(#stroke2_0_1)"/>
+</g>
+<g id="Ellipse 237_2">
+<ellipse cx="54.8866" cy="41.9995" rx="5.95594" ry="12.2348" fill="black"/>
+<mask id="stroke3_0_1" fill="white">
+<path d="M60.8425 41.9995C60.8425 48.7566 58.176 54.2343 54.8866 54.2343C51.5972 54.2343 48.9307 48.7566 48.9307 41.9995C48.9307 35.2424 51.5972 29.7647 54.8866 29.7647C58.176 29.7647 60.8425 35.2424 60.8425 41.9995Z"/>
+</mask>
+<ellipse cx="54.8866" cy="41.9995" rx="5.95594" ry="12.2348" stroke-width="5.72748" stroke="black" mask="url(#stroke3_0_1)"/>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_1" x="5.32275" y="4.24484" width="79.3545" height="77.2872" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="2.5" result="effect1_foregroundBlur_0_1"/>
+</filter>
+<linearGradient id="paint0_linear_0_1" x1="45" y1="7.03125" x2="60.2344" y2="78.2813" gradientUnits="userSpaceOnUse">
+<stop offset="0.0384615" stop-color="#762D00"/>
+<stop offset="0.266215" stop-color="#FF6200"/>
+<stop offset="0.434481" stop-color="#BBFF00"/>
+<stop offset="0.572115" stop-color="#589924"/>
+<stop offset="0.769231" stop-color="#5C2FCD"/>
+<stop offset="0.903846" stop-color="#835462"/>
+</linearGradient>
+</defs>
+</svg>

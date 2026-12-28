@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Cook Book</title>
+<meta name="description" content="Keep your recipes, plan the week and write the shopping list.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<section id="hero" hidden>
+  <div class="top"><button class="round clear" data-act="fold" aria-label="Close search and see all recipes"></button>
+    <div class="end"><button class="round" data-act="add" aria-label="Add a recipe"></button><button class="me" data-act="menu" aria-label="Your menu" aria-haspopup="true" aria-expanded="false"><img alt="" width="61" height="56"></button></div></div>
+  <img class="logo" alt="Cook Book" width="242" height="156">
+  <form class="find"><label class="search"><span></span><input id="q1" type="search" placeholder="Search for recipes, ingredients, categories..." aria-label="Search recipes"></label>
+    <button class="go" aria-label="Search"><b>Search</b><span></span></button>
+    <button type="button" class="round lucky" data-act="lucky" aria-label="Surprise me" title="Surprise me"><img src="assets/star.svg" alt="" width="44" height="44"></button></form>
+  <div class="tags" role="group" aria-label="Search by tag"></div>
+  <button class="down nt" data-act="down">Scroll down</button>
+</section>
+<header id="bar">
+  <a href="#home" class="brand"><img src="assets/logo-black.svg" alt="Cook Book, home" width="154" height="99"></a>
+  <label class="search"><span></span><input id="q2" type="search" placeholder="Search for recipes, ingredients, categories..." aria-label="Search recipes"></label>
+  <div class="end"><button class="round" data-act="add" aria-label="Add a recipe"></button><button class="me" data-act="menu" aria-label="Your menu" aria-haspopup="true" aria-expanded="false"><img alt="" width="61" height="56"></button></div>
+</header>
+<nav id="menu" aria-label="Your menu" hidden></nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="data.js"></script><script src="logic.js"></script><script src="importer.js"></script><script src="diet.js"></script><script src="produce.js"></script><script src="seasons.js"></script><script src="shopping.js"></script><script src="friends.js"></script><script src="picture.js"></script><script src="photo.js"></script><script src="store.js"></script><script src="app.js"></script>
+</body></html>

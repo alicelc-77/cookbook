@@ -1,0 +1,35 @@
+// GET /api/import?url=... opens a recipe page and answers with the recipe alone. Runs as a Vercel function.
+const dns = require("node:dns").promises, net = require("node:net");
+const { recipeFromPage } = require("../importer.js");
+const MAX = 4e6, no = (status, why) => Object.assign(new Error(why), { status, why });
+
+const inside = (ip) => net.isIPv4(ip) ? /^(?:0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(?:1[6-9]|2\d|3[01])\.|^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^(?:22[4-9]|2[3-5]\d)\./.test(ip) : !/^[23]/.test(ip);
+async function check(link) { // only the public web, so that a link can never reach into the server's own network
+  let u; try { u = new URL(link); } catch { throw no(400, "link"); }
+  if (!/^https?:$/.test(u.protocol) || u.port || u.username || net.isIP(u.hostname.replace(/[[\]]/g, ""))) throw no(400, "link");
+  const ips = await dns.lookup(u.hostname, { all: true }).catch(() => { throw no(404, "missing"); });
+  if (ips.some((x) => inside(x.address))) throw no(400, "link");
+  return u;
+}
+async function open(link) {
+  const signal = AbortSignal.timeout(9000);
+  for (let hop = 0; hop < 5; hop++) {
+    const u = await check(link), res = await fetch(u, { redirect: "manual", signal, headers: { accept: "text/html", "user-agent": "CookBook/1.0 (recipe import)" } }).catch(() => { throw no(502, "missing"); });
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { link = new URL(res.headers.get("location"), u).href; continue; }
+    if (res.status === 404 || res.status === 410) throw no(404, "missing");
+    if (!res.ok || !/html/.test(res.headers.get("content-type") || "")) throw no(502, "refused");
+    const parts = []; let size = 0;
+    for await (const c of res.body) { size += c.length; if (size > MAX) break; parts.push(c); }
+    return { html: Buffer.concat(parts).toString("utf8"), url: u.href };
+  }
+  throw no(502, "missing");
+}
+module.exports = async (req, res) => {
+  try {
+    const { html, url } = await open(String(new URL(req.url, "http://x").searchParams.get("url") || "")), recipe = recipeFromPage(html);
+    if (!recipe) throw no(422, "none");
+    res.setHeader("cache-control", "private, max-age=3600");
+    res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, link: url }));
+  } catch (e) { res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused" })); }
+};
+module.exports.inside = inside;

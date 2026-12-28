@@ -1,0 +1,28 @@
+// Recipes that friends keep in their own cook book. Everything on screen asks friendsOf(), so the server only has to
+// fill "theirs" (person id to their recipes) once there are accounts. Until then there is one example friend, who is
+// never written to anyone's saved data and can be removed.
+const theirs = {};
+const EXAMPLE = {
+  id: "example", name: "Camila", colour: "#ffbc93", example: true,
+  recipes: [
+    rec({ id: "rosbif", title: "Rosbif with mustard potatoes", main: "Beef", intro: "Pink in the middle, with potatoes roasted in the same tin.", serves: 6, prep: 20, cook: 50,
+      tags: { occasion: ["Dinner with friends"], theme: ["Comfort"], diet: [], level: ["Medium"], dish: ["Main"] },
+      ingredients: [ing(1.2, "kg", "beef topside", "tied", "Beef"), ing(1, "kg", "small potatoes", "halved", "Potato"), ing(2, "tbsp", "grainy mustard"), ing(3, "tbsp", "olive oil"), ing(6, "cloves", "garlic", "unpeeled"), ing(4, "sprigs", "thyme"), ing(200, "ml", "beef stock"), ing(null, "", "salt and black pepper")],
+      steps: ["Take the beef out of the fridge an hour before and salt it all over. Heat the oven to 220 °C.", "Toss the potatoes and garlic with half the oil and half the mustard, and spread them in a roasting tin.", "Brown the beef on every side in a hot pan with the rest of the oil. Brush it with the rest of the mustard, add pepper and the thyme, and set it on the potatoes.", "Roast for 15 minutes, turn the oven down to 180 °C and roast for about 25 minutes more, until the centre reaches 52 °C for pink.", "Rest the beef under foil for 15 minutes and leave the potatoes in the oven. Simmer the stock in the pan, then slice thinly and serve."] }),
+    rec({ id: "lentil-soup", title: "Lentil soup with lemon", main: "Lentils", intro: "For a weeknight when the fridge is empty.", serves: 4, prep: 10, cook: 30,
+      tags: { occasion: ["Weeknight"], theme: ["Mezze"], diet: ["Vegetarian", "Vegan"], level: ["Easy"], dish: ["Soup"] },
+      ingredients: [ing(300, "g", "red lentils", "rinsed", "Lentils"), ing(1, "", "onion", "chopped"), ing(2, "", "carrots", "diced"), ing(2, "cloves", "garlic", "sliced"), ing(2, "tsp", "ground cumin"), ing(1.2, "l", "vegetable stock"), ing(1, "", "lemon"), ing(2, "tbsp", "olive oil")],
+      steps: ["Soften the onion and carrots in the oil for 8 minutes. Add the garlic and cumin for one more minute.", "Add the lentils and stock and simmer for 20 minutes, until everything is soft.", "Blend half of it, stir it back in and season with lemon juice and salt."] }),
+    rec({ id: "roast-carrots", title: "Roast carrots with yogurt", main: "Carrots", intro: "Good warm or cold.", serves: 4, prep: 10, cook: 35,
+      tags: { occasion: ["Brunch"], theme: ["Mezze"], diet: ["Vegetarian"], level: ["Easy"], dish: ["Side"] },
+      ingredients: [ing(800, "g", "carrots", "halved lengthways"), ing(2, "tbsp", "olive oil"), ing(1, "tbsp", "honey"), ing(200, "g", "Greek yogurt"), ing(1, "tsp", "cumin seeds"), ing(30, "g", "pistachios", "chopped")],
+      steps: ["Heat the oven to 200 °C. Toss the carrots with the oil, honey, cumin and salt.", "Roast for 35 minutes, turning once, until the edges are dark.", "Spread the yogurt on a plate, pile the carrots on top and finish with the pistachios."] }),
+  ],
+};
+// Everybody you added, and the example until it is removed: [{ id, name, colour, example, recipes }].
+const friendsOf = (state) => [...Object.entries(peopleOf(state)).map(([id, p]) => ({ id, ...p, recipes: theirs[id] || [] })), ...(state.app.settings?.example === false ? [] : [EXAMPLE])];
+const friendRecipe = (state, id) => { const at = id.indexOf("."), f = friendsOf(state).find((x) => x.id === id.slice(0, at)), r = f?.recipes.find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; };
+const findTheirs = (state, query, filters) => friendsOf(state).flatMap((f) => findRecipes(f.recipes, query, filters).map((r) => ({ f, r })));
+// A friend's recipe that was added is a recipe of your own from then on. "by" remembers whose it was.
+const myCopy = (state, f, r) => Object.keys(state.user).find((id) => { const u = state.user[id]; return u.made && !u.binned && u.by?.person === f.id && u.by.recipe === r.id; });
+const copyOf = (f, r, at) => ({ made: true, got: true, at, edit: formOf(r), tags: r.tags, ...(r.image ? { image: r.image } : {}), by: { person: f.id, recipe: r.id, name: f.name, colour: f.colour } });
