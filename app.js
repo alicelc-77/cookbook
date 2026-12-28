@@ -92,7 +92,7 @@ const FOODS = [...new Set(RECIPES.flatMap((r) => [r.main, ...r.ingredients.map((
 // Lays what was changed in the app over every recipe. Tags nobody chose are worked out again from the new content.
 const SEED = [...RECIPES]; // the recipes the first cook book came with. A new account starts without them.
 function applyChanges() {
-  const start = store.state.app.account?.fresh ? [] : SEED; if (RECIPES.includes(SEED[0]) !== !!start.length) RECIPES.splice(0, RECIPES.length, ...start, ...RECIPES.filter((r) => r.made));
+  const start = store.state.app.account?.fresh ? [] : SEED.filter((r) => !store.state.user[r.id]?.binned); if (SEED.some((r) => RECIPES.includes(r) !== start.includes(r))) RECIPES.splice(0, RECIPES.length, ...start, ...RECIPES.filter((r) => r.made));
   const added = Object.entries(store.state.user).filter(([, u]) => u.made && !u.binned); // recipes imported or written in the app
   for (const r of RECIPES.filter((x) => x.made && !added.some(([id]) => id === x.id))) RECIPES.splice(RECIPES.indexOf(r), 1);
   for (const [id] of added) if (!recipe(id)) RECIPES.push(rec({ id, title: "Untitled", source: "website", made: true, tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } }));
@@ -410,7 +410,7 @@ const pages = {
       <div class="nums">${line("serves", "Servings", 'type="number" min="1" max="50"')}${line("prep", "Prep, mins", 'type="number" min="0" max="5000"')}${line("cook", "Cooking, mins", 'type="number" min="0" max="5000"')}</div>
       ${box("ingredients", "Ingredients", "One on each line, like: 200 g tofu, in cubes", 8)}${box("steps", "Steps", "One on each line.", 8)}
       ${line("link", "Link to the original", 'type="url" placeholder="https://"')}
-      <div class="bar"><button class="btn">Save</button><button type="button" class="btn light" data-act="cancel" data-id="${id}">Cancel</button>${r.changed && !r.made ? `<button type="button" class="wipe" data-act="restore" data-id="${id}">Go back to the imported version</button>` : ""}${r.made ? `<button type="button" class="wipe" data-act="bin" data-id="${id}">Delete recipe</button>` : ""}</div></form></article>`;
+      <div class="bar"><button class="btn">Save</button><button type="button" class="btn light" data-act="cancel" data-id="${id}">Cancel</button>${r.changed && !r.made ? `<button type="button" class="wipe" data-act="restore" data-id="${id}">Go back to the imported version</button>` : ""}<button type="button" class="wipe" data-act="bin" data-id="${id}">Delete recipe</button></div></form></article>`;
   },
   // From the Seasons file in Figma: the month in the country, All / Fruits / Vegetables, then a card for each crop.
   seasons() {
@@ -871,9 +871,9 @@ function openMenu(b) {
 const dots3 = (id) => `<button class="ia dots3" data-act="dots" data-id="${esc(id)}" aria-label="More" title="More" aria-haspopup="true" aria-expanded="false">${icon("dots")}</button>`;
 function openDots(b, id) {
   const m = $("#menu"), box = b.getBoundingClientRect(), w = document.documentElement.clientWidth, right = Math.min(Math.max(16, w - box.right - 200), w - 286), r = anyRecipe(id);
-  m.innerHTML = [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(helped ? [["translate", "globe", "Translate"]] : [])])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}">${icon(ic)}${l}</button>`).join("");
-  m.style.top = `${box.bottom + 8 + 190 > innerHeight ? Math.max(8, box.top - 178) : box.bottom + 8}px`; m.style.right = `${right}px`; m.style.setProperty("--from", `${box.left + box.width / 2 - (w - right - 270)}px`); m.setAttribute("aria-label", "More");
-  m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("button", m).focus({ preventScroll: true });
+  m.innerHTML = [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(helped ? [["translate", "globe", "Translate"]] : [])]), ...(id.startsWith("theirs-") ? [] : [["bin", "trash", "Delete recipe"]])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}">${icon(ic)}${l}</button>`).join("");
+  m.hidden = false; const high = m.offsetHeight; m.style.top = `${box.bottom + 16 + high > innerHeight ? Math.max(8, box.top - high - 8) : box.bottom + 8}px`; m.style.right = `${right}px`; m.style.setProperty("--from", `${box.left + box.width / 2 - (w - right - 270)}px`); m.setAttribute("aria-label", "More");
+  view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("button", m).focus({ preventScroll: true });
 }
 const anyRecipe = (id) => (id.startsWith("theirs-") ? friendRecipe(store.state, id.slice(7))?.r : recipe(id));
 
