@@ -279,17 +279,16 @@ const pages = {
     const season = place() ? `<section class="row seas"><div class="hd"><h2>In season in ${esc(place().city || inPlace())}</h2><a href="#seasons"><span class="long">Seasonal calendar</span><span class="short1">Calendar</span></a></div><div class="tags line">${now.slice(0, 14).map(({ p }) => `<a class="veg" href="#season-${p.id}"><picture class="cut ${tint(p.id)}"><img src="assets/veg/${p.id}.webp" alt=""></picture>${p.name}</a>`).join("")}</div>${top.length ? `<div class="strip">${top.map(card).join("")}</div>` : ""}</section>`
       : `<section class="ask1 seas"><div><h2>What is in season near you?</h2><p>Type your city and seasonal recipes come first.</p></div>${placeField()}</section>`;
     const friends = friendsOf(store.state), theirs = [0, 1, 2, 3, 4, 5].flatMap((i) => friends.map((f) => f.recipes[i] && { f, r: f.recipes[i] })).filter(Boolean).slice(0, 12); // a bit of everyone
-    const cooking = theirs.length ? `<section class="row first"><div class="hd"><h2>Friends have been cooking</h2><a href="#settings-friends"><span class="long">Your friends</span><span class="short1">Friends</span></a></div><div class="strip">${theirs.map(theirCard).join("")}</div>${friends.some((f) => f.example) ? exampleLine(friends.find((f) => f.example)) : ""}</section>`
-      : `<section class="row first"><div class="hd"><h2>Friends have been cooking</h2></div><div class="invite"><p>Add friends and family, and what they cook shows up here for you to try.</p><a class="btn" href="#settings-friends">${icon("plus")}Add someone</a></div></section>`;
-    return `<div class="home"><section class="row first"><div class="hd"><h2>Cook books</h2><button class="round green" data-act="newbook" aria-label="New cook book">${icon("plus")}</button><a href="#cookbooks">See all</a></div><div class="strip books">${shelf()}</div></section>
+    const cooking = theirs.length ? `<section class="row first"><div class="hd"><h2>Latest from friends</h2><a href="#settings-friends"><span class="long">Your friends</span><span class="short1">Friends</span></a></div><div class="strip">${theirs.map(theirCard).join("")}</div>${friends.some((f) => f.example) ? exampleLine(friends.find((f) => f.example)) : ""}</section>`
+      : `<section class="row first"><div class="hd"><h2>Latest from friends</h2></div><div class="table"><div><h3>${friends.length ? "Nothing cooked yet" : "Who do you cook with?"}</h3><p>${friends.length ? "As soon as your friends add a recipe, it shows up here for you to try." : "Invite friends and family. What they cook shows up here for you to try."}</p><a class="btn" href="#settings-friends">${icon("plus")}Invite someone</a></div><div class="huddle guests" aria-hidden="true">${door.crew("black").map((n) => `<span><img src="assets/me-${n}.svg" alt=""></span>`).join("")}</div></div></section>`;
+    return `<div class="home">${season}<section class="row first"><div class="hd"><h2>Cook books</h2><button class="round green" data-act="newbook" aria-label="New cook book">${icon("plus")}</button><a href="#cookbooks">See all</a></div><div class="strip books">${shelf()}</div></section>
       ${cooking}
-      <div class="hd all"><h2>All recipes</h2><a href="#recipes">See all ${RECIPES.length}</a></div><div class="grid">${[...RECIPES].sort(bySeason()).slice(0, 8).map(card).join("")}</div>
       <div class="addbox"><img src="assets/cocktail.svg" alt=""><button data-act="add">${icon("upload")}Add a recipe to the cookbook</button></div>
-      ${Object.entries(booksOf(store.state)).map(row).join("")}${season}</div>`;
+      ${Object.entries(booksOf(store.state)).map(row).join("")}</div>`;
   },
   favourites() {
     const favs = favourites(); if (!RECIPES.length) return blank();
-    return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#home">Browse recipes</a></div>`}`;
+    return `<a class="back" href="#cookbooks">${icon("left")}Cook books</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a></div>`}`;
   },
   cookbooks() {
     const kind = view.shelf || "";
@@ -306,7 +305,7 @@ const pages = {
     const cooked = RECIPES.filter((r) => userOf(store.state, r).done).length;
     return `<div class="cook"><header style="--c:${GROUND[homeGround()]}"><img src="${faceSrc()}" alt=""><div><h1>${esc(p.name)}</h1><p>${count(RECIPES.length)} · ${cooked} cooked</p></div><a class="btn light" href="#settings-profile">${icon("edit")}Edit profile</a></header>
       <nav class="tabs" aria-label="${esc(p.name)}"><a href="#cook-books" ${tab === "books" ? 'aria-current="page"' : ""}>Cook books <small>${n}</small></a><a href="#cook-favourites" ${tab === "favourites" ? 'aria-current="page"' : ""}>Favourite recipes <small>${favs.length}</small></a><a href="#cook-all" ${tab === "all" ? 'aria-current="page"' : ""}>All recipes <small>${RECIPES.length}</small></a></nav>
-      ${tab === "books" ? `<div class="grid">${shelfOf()}<button class="new" data-act="newbook">${icon("plus")}New cook book</button></div>` : tab === "all" ? `<div class="grid">${[...RECIPES].sort((a, b) => a.title.localeCompare(b.title)).map(card).join("")}</div>` : favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#recipes">Browse recipes</a></div>`}</div>`;
+      ${tab === "books" ? `<div class="grid">${shelfOf()}<button class="new" data-act="newbook">${icon("plus")}New cook book</button></div>` : tab === "all" ? `<div class="grid">${[...RECIPES].sort((a, b) => a.title.localeCompare(b.title)).map(card).join("")}</div>` : favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><p>Press the bookmark on a recipe to keep it here.</p><a class="btn" href="#cook-all">Browse recipes</a></div>`}</div>`;
   },
   settings(at) {
     const s = settings(), p = profile(), d = diet(), [shape, colour] = p.me.split("-"), ground = homeGround();
@@ -321,7 +320,7 @@ const pages = {
       <section><h2>Character</h2><div class="shapes">${[...Object.keys(SHAPES), "rainbow"].map((k) => { const c = k === "rainbow" ? k : `${k}-${colour || view.colour || "purple"}`; return `<button data-act="character" data-c="${c}" aria-pressed="${shape === k}" aria-label="${SHAPES[k] || "Rainbow star"}"><img src="assets/me-${c}.svg" alt=""></button>`; }).join("")}</div>
       ${shape === "rainbow" ? "" : `<div class="dots" role="group" aria-label="Character colour">${COLOURS.map((c) => dot(`data-act="character" data-c="${shape}-${c}"`, c, INK[c], colour === c)).join("")}</div>`}</section>
       <section><h2>Landing page colour</h2><div class="dots">${Object.entries(GROUND).map(([k, c]) => dot(set("home", k), k, c, s.home === k)).join("")}${dot(set("home", "change"), "A new colour each time", "conic-gradient(var(--orange-500) 0 25%,var(--neon-purple-500) 0 50%,var(--black-500) 0 75%,var(--neon-green-500) 0)", s.home === "change")}</div>${s.home === "change" ? "<p>A new colour every time you come to the landing page.</p>" : ""}</section>
-      <section><h2><label for="city">City</label></h2>${placeField()}<p>Used for what is in season near you. It stays in this app.</p></section></div></div>`,
+      <section><h2><label for="city">City</label></h2>${placeField()}<p>Used for what is in season near you. It stays in this app.</p></section>${motion.asked ? `<section><h2>Movement</h2><button class="switch" role="switch" data-act="moving" aria-checked="${s.moving === true}"><i></i>Play animations</button><p>Your phone asks apps for less motion. Turn this on to see them in Cook Book anyway.</p></section>` : ""}</div></div>`,
       diet: () => `<p class="intro">Diet mode makes your recipes, your week and your shopping list fit how you eat. It swaps ingredients, adjusts the amounts and suggests proteins.</p><div class="dietset" id="diet">${dietSwitch()}
       <h2>What you eat</h2>
       ${seg("eat", "Meat, fish, eggs and dairy", [["all", "Everything"], ["Vegetarian", "Vegetarian"], ["Vegan", "Vegan"]])}
@@ -499,19 +498,20 @@ function route() {
   return [["recipes", "seasons", "list", "planner", "favourites", "cookbooks"].includes(h) ? h : "home"];
 }
 function render() {
+  motion.set(store.ready ? settings().moving === true : kept("moving") === "on");
   applyChanges();
   const known = signedIn(); document.documentElement.classList.toggle("wait", known === null);
   if (known === null) { $("#hero").hidden = false; $("#hero").className = homeGround(); return; } // a moment of plain colour rather than the wrong page
   if (store.ready) kept("session", known ? "in" : "out");
   if (!known) { $("#hero").hidden = true; $("#main").innerHTML = ""; document.title = "Cook Book"; return door.show(route()[0], homeGround()); } door.hide();
   const [name, id] = route(), old = $(".tray")?.scrollLeft, strips = [...document.querySelectorAll(".strip")].map((s) => s.scrollLeft);
-  $("#hero").hidden = name !== "home"; $("#first").innerHTML = "";
+  $("#hero").hidden = name !== "home" || (view.folded && RECIPES.length > 0); document.documentElement.classList.toggle("folded", name === "home" && $("#hero").hidden); $("#first").innerHTML = "";
   dress1($("#bar .me img"), faceSrc()); // the landing page has its own, below
   if (name === "home") { paintHero(); if (!RECIPES.length) $("#first").innerHTML = firsts(); }
   $("#main").innerHTML = pages[name](id);
   const mon = $(".months [aria-pressed=true]"); if (mon) mon.parentNode.scrollLeft = mon.offsetLeft - mon.parentNode.clientWidth / 2;
   if (old && $(".tray")) $(".tray").scrollLeft = old;
-  document.querySelectorAll(".strip").forEach((s, i) => { s.scrollLeft = strips[i] || 0; }); if ($(".firsts")) view.met = true;
+  document.querySelectorAll(".strip").forEach((s, i) => { s.scrollLeft = strips[i] || 0; }); if ($(".firsts")) view.met = true; zone();
   document.title = name === "theirs" ? `${friendRecipe(store.state, id).r.title} · Cook Book` : name === "recipe" ? `${recipe(id).title} · Cook Book` : name === "season" ? `${crop(id).name} · Cook Book` : "Cook Book";
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
@@ -519,7 +519,7 @@ const go = (hash) => { if (location.hash === hash) render(); else location.hash 
 let flying = false;
 function surprise(button) {
   if (flying || !RECIPES.length) return; const to = `#recipe-${RECIPES[Math.floor(Math.random() * RECIPES.length)].id}`, own = button.querySelector("img");
-  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return go(to);
+  if (motion.less) return go(to);
   flying = true; const box = own.getBoundingClientRect(), W = innerWidth, H = innerHeight, size = box.width, big = Math.min(150, W * .3) / size, sky = document.createElement("div"); sky.className = "sky"; sky.setAttribute("aria-hidden", "true"); document.body.append(sky);
   const star = own.cloneNode(); star.removeAttribute("width"); star.removeAttribute("height"); star.style.width = star.style.height = `${size}px`; sky.append(star); own.style.visibility = "hidden";
   const from = [box.left + size / 2, box.top + size / 2], mid = [W / 2, H * .43], R = Math.min(W * .36, H * .3), tip = (i) => [mid[0] + R * Math.sin(i * Math.PI * .8), mid[1] - R * Math.cos(i * Math.PI * .8)];
@@ -937,7 +937,7 @@ const acts = {
     box.innerHTML = `<div class="mhead"><b>Cook Book</b><span>${esc(subject)}</span></div><div class="mbody"></div>`;
     const body = $(".mbody", box); body.append(...page.body.childNodes); body.querySelectorAll("a").forEach((a) => { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); });
   },
-  unfriend(d) { const p = peopleOf(store.state)[d.id]; store.change((s) => setPerson(s, d.id, { off: true })); toast(`${p.name} removed`); go("#settings-friends"); },
+  unfriend(d) { const p = peopleOf(store.state)[d.id]; store.change((s) => setPerson(s, d.id, { off: true })); if (p.uid) cloud.drop(p.uid).catch(() => {}); toast(`${p.name} removed`); go("#settings-friends"); },
   tolist(d) { if (d.swap && inList(d.id)) { acts.offlist(d); return toast(`${recipe(d.id).title} is off your shopping list`); } const r = recipe(d.id), n = view.serves[d.id] || r.serves; store.change((s) => listRecipe(s, r, n)); if ($("#dlg").open) { $("#dlg").close(); } toast(`${r.title} is on your shopping list`); },
   offlist(d) { store.change((s) => setList(s, { [`r-${d.id}`]: { off: true } })); },
   picklist() {
@@ -989,6 +989,7 @@ const acts = {
   },
   todiet(d, b, e) { e.preventDefault(); $("#dlg").close(); go("#settings-diet"); setTimeout(() => { $("#kg").focus({ preventScroll: true }); }, 60); },
   credits() { dialog("Photo credits", `<p class="short">The photos of the introduction, cropped:</p><ul class="names">${PHOTOS.map(([url, by, licence]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(by)}</a> <span>${licence}</span></li>`).join("")}</ul>`); },
+  moving() { const on = settings().moving !== true; store.change((s) => setApp(s, "settings", { moving: on })); kept("moving", on ? "on" : "asked"); motion.set(on); $("#toast").classList.remove("show"); if ($("#hero>.huddle")) jump($("#hero")); },
   setting(d) { store.change((s) => setApp(s, "settings", { [d.k]: d.v })); $(`.set [data-k="${d.k}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); if (d.k === "home") kept("home", d.v); },
   fold: () => toFold("instant"),
   add(d) { if (!d.id && $(".firsts")) { scrollTo({ top: 0, behavior: "smooth" }); return $("#from").focus({ preventScroll: true }); } importDialog(d.id && recipe(d.id)); },
@@ -1090,7 +1091,8 @@ const acts = {
   translate(d) { tongueDialog(d.id); },
   tongue(d) { translateTo(d.id, d.k); },
   untongue(d) { delete view.tongue[d.id]; render(); },
-  logout() { closeMenu(); flush(); history.pushState(null, "", "#start"); store.change((s) => setApp(s, "session", { in: false })); scrollTo({ top: 0, behavior: "instant" }); },
+  logout() { closeMenu(); flush(); view.folded = false; history.pushState(null, "", "#start"); if (cloud.on) cloud.out(); else store.change((s) => setApp(s, "session", { in: false })); scrollTo({ top: 0, behavior: "instant" }); },
+  accept(d, b) { b.disabled = true; cloud.take(d.id).then((yes) => { $("#dlg").close(); toast(yes ? `You and ${d.from} are friends now` : "This invitation doesn't work any more"); if (yes) go("#settings-friends"); }, () => { b.disabled = false; toast("Cook Book can't be reached. Try again in a moment."); }); },
   week(d) { view.week = +d.d ? view.week + +d.d : 0; render(); },
 };
 document.addEventListener("click", (e) => { if (Date.now() - view.dropped < 80) return e.preventDefault(); if (!e.target.closest("#menu, .me, .dots3") || e.target.closest("#menu a, #menu button")) closeMenu(); const b = e.target.closest("[data-act]");
@@ -1102,7 +1104,7 @@ document.addEventListener("toggle", (e) => { if (e.target.matches?.(".panel")) v
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(true); });
 document.addEventListener("scroll", () => { if (Math.abs(scrollY - (view.menuAt ?? scrollY)) > 24) closeMenu(); }, { passive: true }); // a finger always moves a little
 // The first fold under the landing screen starts with the bar, which would otherwise lie over what comes first.
-const toFold = (behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") => scrollTo({ top: Math.ceil($("#hero").getBoundingClientRect().bottom + scrollY), behavior });
+const toFold = (behavior = motion.less ? "instant" : "smooth") => scrollTo({ top: Math.ceil($("#hero").getBoundingClientRect().bottom + scrollY), behavior });
 // Phone: the search field slides away on the way down and comes back on the way up, at the top, and while you type.
 let lastY = scrollY;
 const phone = matchMedia("(max-width:760px)");
@@ -1112,6 +1114,73 @@ function barMoves() {
   if (Math.abs(by) < 8) return; lastY = y; if (by > 0 || !end) bar.classList.toggle("tucked", by > 0);
 }
 document.addEventListener("scroll", barMoves, { passive: true }); phone.addEventListener("change", barMoves); $("#q2").addEventListener("focus", barMoves);
+
+// The landing is there when the app opens. Once it has been scrolled past it is folded away, so that the way up ends at the
+// first section. It comes back by pulling the page down from the top and letting go, or with the logo in the bar.
+const still = () => motion.less, ARM = 130; // how far down the page has to be for it to catch
+let touched = 0, resting1, pull = null; // touched: when a finger last moved here, 0 once it is gone
+document.addEventListener("pointerover", (e) => { // over the button they jump as they do on the landing
+  const box = e.target.closest?.(".guests span, .table .btn"); if (!box || box.contains(e.relatedTarget)) return;
+  if (box.matches("span")) return door.salto(box);
+  jump(box.closest(".table"));
+});
+const crewOf = (ground) => `<div class="huddle" aria-hidden="true">${door.crew(ground).map((n, i) => `<span style="--i:${i}">${lookingDown(n)}</span>`).join("")}</div>`;
+function foldAway() {
+  const hero = $("#hero"); if (Date.now() - touched < 700) return whenStill(); // a phone doesn't always say that a finger is gone, so this doesn't wait for it
+  if (hero.hidden || !RECIPES.length || route()[0] !== "home" || signedIn() !== true) return;
+  const box = hero.getBoundingClientRect(); if (box.bottom > 1) return;
+  const y = scrollY - box.height; view.folded = true; hero.hidden = true; $(".huddle", hero)?.remove(); document.documentElement.classList.add("folded"); scrollTo({ top: Math.max(0, y), behavior: "instant" }); lastY = scrollY; zone();
+}
+const whenStill = () => { clearTimeout(resting1); resting1 = setTimeout(foldAway, 160); }; // not under a finger, or while the page still glides
+document.addEventListener("scroll", whenStill, { passive: true });
+// The pull: the page follows the finger, the characters drip from the top edge behind it (pull.js), a tick says that they have
+// snapped off, and letting go opens the landing. Going back up takes them up again.
+const far = (dy) => (1 - 1 / (Math.max(0, dy) * .95 / 700 + 1)) * 700, step = (d) => 1 - .05 * Math.min(1, Math.max(0, d) / ARM);
+const spring = (() => { // how a spring in iOS settles, as an easing. Its length is 0.7 s
+  const w = 2 * Math.PI / .42 * .7, z = .78, wd = w * Math.sqrt(1 - z * z), at = (t) => 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t));
+  const e = `linear(${Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : at(i / 40)).toFixed(4)).join()})`; return window.CSS?.supports("transition-timing-function", e) ? e : "cubic-bezier(.3,1.25,.4,1)";
+})();
+const back = document.createElement("div"); back.id = "pull"; back.setAttribute("aria-hidden", "true"); document.documentElement.append(back); // behind the whole page
+const root = document.documentElement, pageAt = (d) => { document.body.style.transform = `translateY(${d}px) scale(${step(d)})`; root.style.setProperty("--near", Math.min(1, Math.max(0, d / 60)).toFixed(3)); };
+const drops = drips(back, ARM, pageAt);
+const cleared = () => { if (pull?.on) return; document.body.style.transform = ""; root.classList.remove("pulling", ...GROUNDS); for (const k of ["--near", "--top"]) root.style.removeProperty(k); };
+const jump = (box) => { const crew = box.querySelectorAll(".huddle span"); [2, 1, 3, 0, 4].forEach((n, i) => setTimeout(() => { if (crew[n]?.isConnected) door.salto(crew[n], true); }, i * 90)); };
+function openLanding(from = 0) {
+  const hero = $("#hero"), body = document.body; view.folded = false; closeMenu(); // the rest of the page isn't drawn again: the finger may still be on it, and its end would get lost
+  paintHero(); hero.hidden = false; root.classList.remove("folded"); $(".huddle", hero)?.remove(); hero.insertAdjacentHTML("beforeend", crewOf(homeGround())); body.style.transform = body.style.transformOrigin = ""; scrollTo({ top: 0, behavior: "instant" }); lastY = 0; zone(); drops.stop();
+  if (still()) { cleared(); if (!kept("moving")) { kept("moving", "asked"); toast("Your phone asks for less motion, so the characters stay put.", { act: "moving", label: "Let them jump" }); } return; } const h = hero.getBoundingClientRect().height; root.classList.add("pulling", homeGround()); root.style.setProperty("--top", `${h}px`); root.style.setProperty("--near", from ? 1 : 0);
+  body.style.transformOrigin = `50% ${h}px`; const end = () => { body.style.transformOrigin = ""; cleared(); };
+  body.animate([{ transform: `translateY(${from - h}px) scale(${step(from)})` }, { transform: "none" }], { duration: 700, easing: spring }).finished.then(end, end);
+  $("#hero .logo").animate([{ transform: "scale(.7)" }, { transform: "none" }], { duration: 700, delay: 60, fill: "backwards", easing: spring });
+  setTimeout(() => jump(hero), 480); // once the landing is there
+}
+const letGo = (open) => {
+  const p = pull; pull = null; if (!p?.on) return; if (open && p.caught) return openLanding(p.d);
+  drops.let(cleared);
+};
+// Under the invisible switch the page doesn't scroll by itself, so a swipe up that starts there is followed here.
+let glide = null, gliding = 0;
+function rollOn() { let v = glide.v, t = performance.now(); const go1 = (n) => { const ms = Math.min(40, n - t); t = n; v *= .998 ** ms; if (Math.abs(v) < .03) return; scrollBy({ top: v * ms, behavior: "instant" }); gliding = requestAnimationFrame(go1); }; gliding = requestAnimationFrame(go1); }
+const zone = () => { if (!hand.box) return; const on = root.classList.contains("folded") && scrollY <= 0 && $("#menu").hidden && document.activeElement?.id !== "q2", h = on && $("#main h2")?.getBoundingClientRect().bottom; hand.box.style.display = h ? "block" : "none"; if (h) hand.box.style.height = `${Math.round(h)}px`; };
+document.addEventListener("scroll", () => { if (!glide) zone(); }, { passive: true }); for (const k of ["focusin", "focusout", "click"]) document.addEventListener(k, () => setTimeout(zone, 0));
+document.addEventListener("touchstart", (e) => {
+  touched = Date.now(); cancelAnimationFrame(gliding); glide = null; if (pull) letGo(); if (e.targetTouches.length > 1) return;
+  const { clientX: x, clientY: y } = e.touches[0], ok = root.classList.contains("folded") && scrollY <= 0 && $("#menu").hidden && !$("#dlg").open && !e.target.closest("#dlg, #menu") && (e.target === hand.box || !e.target.closest("label, input")?.contains(document.activeElement)); pull = ok ? { x, y, d: 0 } : null;
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  touched = Date.now(); const { clientX: x, clientY: y } = e.touches[0], own = e.target === hand.box;
+  if (glide) { const n = performance.now(); glide.v = .7 * (glide.y - y) / Math.max(1, n - glide.t) + .3 * glide.v; glide.y = y; glide.t = n; return scrollTo({ top: glide.from - y, behavior: "instant" }); }
+  if (!pull) return; const dx = x - pull.x, dy = y - pull.y;
+  if (!pull.on) {
+    if (!dx && !dy) return; if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { if (own && dy < 0) glide = { from: pull.y, y, t: performance.now(), v: 0 }; pull = null; return; } // a swipe up or along a row
+    pull.on = true; newGround(); const g = homeGround(); for (const a of document.body.getAnimations()) a.cancel(); root.classList.remove(...GROUNDS); root.classList.add("pulling", g); drops.start(door.crew(g));
+  }
+  if (!own) e.preventDefault(); // the switch only ticks when its touch is left alone
+  const d = pull.d = far(dy), caught = d >= (pull.caught ? ARM - 16 : ARM); pageAt(d); drops.to(d, caught);
+  if (caught !== !!pull.caught) { pull.caught = caught; hand.tick(caught ? 18 : 7); }
+}, { passive: false });
+for (const k of ["touchend", "touchcancel"]) document.addEventListener(k, () => { touched = 0; if (glide) { if (performance.now() - glide.t < 60) rollOn(); glide = null; } letGo(k === "touchend"); whenStill(); }, { passive: true });
+$("#bar .brand").addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || route()[0] !== "home" || !RECIPES.length) return; e.preventDefault(); if ($("#hero").hidden) openLanding(); else scrollTo({ top: 0 }); });
 document.addEventListener("submit", (e) => {
   const f = e.target;
   if (!f.matches(".write, .notef, .bookf, .tagf, .tagone, .editf, .placef, .itemf, .personf, .importf")) return;
@@ -1239,6 +1308,7 @@ const GROUNDS = Object.keys(GROUND), kept = (k, v) => { try { if (v === undefine
 let homeChoice = kept("home"), turn = GROUNDS.includes(kept("ground")) ? GROUNDS.indexOf(kept("ground")) + 1 : Math.floor(Math.random() * GROUNDS.length);
 kept("ground", GROUNDS[turn % GROUNDS.length]);
 const nextGround = () => { const now = homeGround(); do turn++; while (homeGround() === now); kept("ground", homeGround()); };
+const newGround = () => { if (!GROUNDS.includes(settings().home)) nextGround(); };
 function homeGround() {
   const fixed = store.ready ? settings().home : homeChoice; if (GROUNDS.includes(fixed)) return fixed;
   const mine = store.ready ? profile().me.split("-")[1] : kept("mine"), i = turn % GROUNDS.length; if (store.ready) kept("mine", mine || "");
@@ -1275,9 +1345,26 @@ document.addEventListener("paste", (e) => {
 let failed = false;
 store.onchange = () => { setTimeout(fillIn, 0); if (route()[0] === "edit" && $(".editf")) return; if (!["note", "name", "city", "kg", "cm", "age"].includes(document.activeElement?.id)) render(); };
 store.onerror = () => { if (!failed) toast("Your last change couldn't be saved. It will be lost when you close the page."); failed = true; };
-let was = route()[0];
-addEventListener("hashchange", () => { flush(); view.moved = true; const now = route()[0]; if (now === "home" && was !== "home" && !GROUNDS.includes(settings().home)) nextGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
-door.onin = (text) => { history.replaceState(null, "", "#home"); store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
+let was = route()[0]; view.folded = was !== "home" && !door.is(was); history.scrollRestoration = "manual";
+addEventListener("hashchange", () => { if (location.hash.startsWith("#join-") && signedIn()) return void invitedIn(); flush(); view.moved = true; const now = route()[0]; if (now !== "home") view.folded = !door.is(now); else if (was !== "home" && (!view.folded || !RECIPES.length)) newGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
+door.onin = (text) => { view.folded = false; history.replaceState(null, "", "#home"); store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
+// What friends keep, as recipes to look at. It was written by somebody else, so only what a recipe needs comes through, and only in the shape it should have.
+cloud.recipes = (rows) => {
+  const docs = new Map(rows.map((r) => [r.id, r.doc || {}])), text = (x, n) => (["string", "number"].includes(typeof x) ? String(x).slice(0, n) : ""), first = docs.has("") ? SEED.map((r) => r.id) : [];
+  return [...new Set([...docs.keys(), ...first])].filter((id) => /^[\w-]{1,80}$/.test(id) && (first.includes(id) || docs.get(id).made === true) && !docs.get(id)?.binned).map((id) => {
+    const u = docs.get(id) || {}, own = SEED.find((r) => r.id === id && first.includes(id)), base = own ? own.base || metricRecipe(own) : rec({ id, title: "Untitled", source: "website", tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } });
+    const form = u.edit && typeof u.edit === "object" ? Object.fromEntries(Object.entries({ title: 200, intro: 2000, serves: 6, prep: 6, cook: 6, link: 2000, ingredients: 20000, steps: 60000 }).filter(([k]) => u.edit[k] !== undefined).map(([k, n]) => [k, text(u.edit[k], n)])) : undefined;
+    if (form?.link && !goodLink(form.link)) form.link = "";
+    const image = typeof u.image === "string" && /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s"'<>()\\]+)$/.test(u.image) ? u.image : own?.image, r = Object.assign({ ...base }, edited(metricRecipe(base), form, FOODS), { notes: [], rating: null, made: false, at: +u.at || 0 }); delete r.base; if (image) r.image = image; else delete r.image; return r;
+  }).sort((a, b) => b.at - a.at);
+};
+cloud.late = () => toast("Your cook book can't be reached. Trying again.");
+// Somebody who already has an account opened an invitation.
+async function invitedIn() {
+  const id = /^#join-(.+)/.exec(location.hash)?.[1]; if (!id || !cloud.on || !store.ready || !signedIn()) return; history.replaceState(null, "", "#home"); render();
+  const x = await account.invitation(id).catch(() => null); if (!signedIn()) return;
+  if (x) dialog(`${esc(x.from)} invited you`, `<p>${x.book ? `Become friends and fill “${esc(x.book)}” together.` : "Become friends and see each other's recipes."}</p><button class="btn" data-act="accept" data-id="${esc(id)}" data-from="${esc(x.from)}">Accept</button>`); else toast("This invitation has run out. Ask for a new one.");
+}
 render();
-store.start();
+store.start().then(invitedIn);
 }

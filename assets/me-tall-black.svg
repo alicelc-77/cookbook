@@ -4,25 +4,17 @@
 <g id="Group 35099_6">
 <g id="Ellipse 236_11">
 <ellipse cx="399.856" cy="50.4085" rx="7.627" ry="16.722" fill="white"/>
-<mask id="stroke10_0_1" fill="white">
-<path d="M391.229 50.4085C391.229 60.196 395.091 68.1303 399.856 68.1303C404.62 68.1303 408.483 60.196 408.483 50.4085C408.483 40.6211 404.62 32.6868 399.856 32.6868C395.091 32.6868 391.229 40.6211 391.229 50.4085Z"></path>
-</mask>
-<ellipse cx="399.856" cy="50.4085" rx="8.62701" ry="17.7217" stroke-width="5.6" stroke="black" mask="url(#stroke10_0_1)"></ellipse>
 </g>
 <g id="Ellipse 237_11">
-<ellipse cx="397.465" cy="50.4868" rx="6.23639" ry="12.8109" fill="black"></ellipse>
+<ellipse cx="397.729" cy="50.4868" rx="5.5" ry="11.9" fill="black"></ellipse>
 </g>
 </g>
 <g id="Group 35100_6">
 <g id="Ellipse 236_12">
 <ellipse cx="380.627" cy="50.4085" rx="7.627" ry="16.722" fill="white"/>
-<mask id="stroke11_0_1" fill="white">
-<path d="M372 50.4085C372 60.196 375.862 68.1303 380.627 68.1303C385.391 68.1303 389.254 60.196 389.254 50.4085C389.254 40.6211 385.391 32.6868 380.627 32.6868C375.862 32.6868 372 40.6211 372 50.4085Z"></path>
-</mask>
-<ellipse cx="380.627" cy="50.4085" rx="8.62701" ry="17.7217" stroke-width="5.6" stroke="black" mask="url(#stroke11_0_1)"></ellipse>
 </g>
 <g id="Ellipse 237_12">
-<ellipse cx="378.236" cy="50.4868" rx="6.23639" ry="12.8109" fill="black"></ellipse>
+<ellipse cx="378.500" cy="50.4868" rx="5.5" ry="11.9" fill="black"></ellipse>
 </g>
 </g>
 </g>

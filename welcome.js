@@ -13,7 +13,7 @@ const account = {
 const LONG = 12; // letters a password needs at least
 const door = (() => {
   const el = document.querySelector("#door"), $ = (s) => el.querySelector(s), esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const calm = () => motion.less;
   // The onboarding has pictures of its own, never the ones from someone's recipes. Where they come from: PHOTOS in app.js.
   const pic = (n) => `<img src="assets/hello-${n}.jpg" alt="">`, veg = (n, i) => `<img class="veg v${i}" src="assets/veg/${n}.webp" alt="">`, who = (n, i) => `<img class="who w${i}" src="assets/me-${n}.svg" alt="">`;
   const tick = `<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7"/></svg>`;
@@ -63,7 +63,7 @@ const door = (() => {
   const form = (name) => { el.className = "lime gate"; el.innerHTML = `<a class="dback" href="#${["login", "signup", "join"].includes(name) ? "start" : name === "code" && why === "signup" ? "signup" : name === "code" ? "forgot" : "login"}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><div class="mid">${logo(false)}<form class="dform" data-form="${name}" novalidate>${FORMS[name]()}</form></div>`; if (name === "code") again(60); const first = $(name === "code" ? "#code" : "input"); if (first && matchMedia("(hover:hover)").matches || name === "code") first.focus({ preventScroll: true }); };
   function again(s) { clearInterval(timer); const b = $(".again"), say = () => { b.disabled = s > 0; b.textContent = s > 0 ? `Send again in ${s} s` : "Send a new code"; if (s-- <= 0) clearInterval(timer); }; say(); timer = setInterval(() => (b.isConnected ? say() : clearInterval(timer)), 1000); }
   const no = (text, field) => { $("#oops").textContent = text; const box = field && $(field); if (box) { box.setAttribute("aria-invalid", "true"); box.focus(); } };
-  const WHY = { wrong: "That code isn't right. Check the last email we sent.", late: "That code is too old. Ask for a new one.", login: "That email and password don't go together.", many: "Too many tries. Wait a few minutes.", taken: "There is already a cook book with this email. Sign in instead.", other: "Something went wrong. Try again." };
+  const WHY = { wrong: "That code isn't right. Check the last email we sent.", late: "That code is too old. Ask for a new one.", login: "That email and password don't go together.", many: "Too many tries. Wait a few minutes.", taken: "There is already a cook book with this email. Sign in instead.", weak: "That password is easy to guess. Try a few words that don't belong together.", confirm: "This account isn't confirmed yet. Open the link in the email you got.", email: "That email address doesn't work. Check it for typos.", offline: "Cook Book can't be reached. Check your connection and try again.", other: "Something went wrong. Try again." };
 
   async function send(f) {
     if (busy) return; const name = f.dataset.form, m = $("#mail")?.value.trim(), p = $("#pass")?.value; $("#oops").textContent = ""; f.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
@@ -72,7 +72,7 @@ const door = (() => {
     if (["signup", "join", "newpass"].includes(name) && p.length < LONG) return no(`Your password needs ${LONG - p.length} more ${LONG - p.length === 1 ? "character" : "characters"}.`, "#pass");
     if (m) mail = m; busy = true; f.classList.add("busy");
     try {
-      if (name === "signup" || name === "join") { await account.signUp(mail, p); if (!account.codes) return done(name === "join" ? `You and ${guest.from} are friends now` : "Your cook book is ready"); why = "signup"; to("#code"); }
+      if (name === "signup" || name === "join") { await account.signUp(mail, p); if (!account.codes) return done(name === "join" && guest?.took !== false ? `You and ${guest.from} are friends now` : "Your cook book is ready"); why = "signup"; to("#code"); }
       else if (name === "forgot") { await account.sendCode(mail); why = "forgot"; to("#code"); }
       else if (name === "login") { await account.logIn(mail, p); done("Welcome back"); }
       else if (name === "newpass") { await account.newPassword(p); done("New password saved"); }
@@ -81,13 +81,13 @@ const door = (() => {
         await account.check(mail, c); if (why === "forgot") return to("#newpass", why = "ready"); f.querySelector(".code").classList.add("yes"); await new Promise((r) => setTimeout(r, calm() ? 0 : 620)); if (now === "code") done("Your cook book is ready");
       }
     } catch (e) {
-      no(WHY[e?.code] || WHY.other, name === "code" ? "#code" : e?.code === "taken" ? "#mail" : "#pass"); const c = $(".code"); if (c) { c.classList.remove("no"); void c.offsetWidth; c.classList.add("no"); $("#code").value = ""; cells(); }
+      no(WHY[e?.code] || WHY.other, name === "code" ? "#code" : ["taken", "email", "confirm"].includes(e?.code) ? "#mail" : "#pass"); const c = $(".code"); if (c) { c.classList.remove("no"); void c.offsetWidth; c.classList.add("no"); $("#code").value = ""; cells(); }
     } finally { busy = false; f.classList.remove("busy"); }
   }
   // The invitation is looked up first. Until then there is only the logo, so that nothing jumps.
   function join(name) {
     el.className = "lime gate"; el.innerHTML = `<div class="mid">${logo(false)}<p class="lead2" role="status">Opening your invitation</p></div>`;
-    account.invitation(name.slice(5)).catch(() => null).then((x) => { if (now !== name) return; guest = x; account.guest = x && { ...x, id: name.slice(5) }; form("join"); });
+    account.invitation(name.slice(5)).catch(() => null).then((x) => { if (now !== name) return; guest = x; if (x) x.id = name.slice(5); account.guest = x; form("join"); });
   }
   const to = (h) => { location.hash = h; };
   function done(text) { mail = ""; why = "signup"; at = 0; door.onin(text); }
@@ -101,7 +101,7 @@ const door = (() => {
   });
   // The characters take off when the mouse touches them: up, a salto or two in the air, and a soft landing. The ones beside them hop.
   let turnTo = 1;
-  function salto(box) {
+  function salto(box, alone) {
     const img = box.firstElementChild; if (calm() || img.dataset.up) return; img.dataset.up = 1; turnTo = -turnTo;
     const high = Math.min(innerHeight * .42, box.offsetHeight * 1.9) * (.8 + Math.random() * .3), spin = turnTo * (high > 230 && Math.random() > .5 ? 720 : 360), side = turnTo * box.offsetWidth * .35, soft = "cubic-bezier(.45,0,.75,.5)";
     box.style.zIndex = 2;
@@ -110,9 +110,10 @@ const door = (() => {
       { transform: `translate(${side}px,${-high}px) rotate(${spin * .55}deg) scale(1)`, offset: .5, easing: soft },
       { transform: `translate(0,0) rotate(${spin}deg) scale(1)`, offset: .84, easing: "ease-out" }, { transform: `translateY(5%) rotate(${spin}deg) scale(1.1,.87)`, offset: .91, easing: "ease-out" }, { transform: `rotate(${spin}deg)` },
     ], { duration: 1050 + Math.abs(spin) * .35 }).finished.catch(() => {}).then(() => { delete img.dataset.up; box.style.zIndex = ""; });
-    for (const b of [box.previousElementSibling, box.nextElementSibling]) if (b && !b.firstElementChild.dataset.up) b.firstElementChild.animate([{ transform: "none" }, { transform: "translateY(-9%)" }, { transform: "none" }], { duration: 380, delay: 90, easing: "ease-out" });
+    if (!alone) for (const b of [box.previousElementSibling, box.nextElementSibling]) if (b && !b.firstElementChild.dataset.up) b.firstElementChild.animate([{ transform: "none" }, { transform: "translateY(-9%)" }, { transform: "none" }], { duration: 380, delay: 90, easing: "ease-out" });
   }
   el.addEventListener("pointerover", (e) => { const box = e.target.closest(".crew span"); if (box && !box.contains(e.relatedTarget)) salto(box); });
+  document.querySelector("#hero").addEventListener("pointerover", (e) => { const box = e.target.closest(".huddle span"); if (box && !box.contains(e.relatedTarget)) salto(box); });
   // The rule for a password shows while its field is in use. It leaves after a press has ended, so that the button under it stays put.
   let down = false; const tuck = () => { const box = $(".in.tip"); if (box && !box.contains(document.activeElement)) box.classList.remove("tip"); };
   el.addEventListener("focusin", (e) => { if (e.target.id === "pass" && $("#long")) e.target.closest(".in").classList.add("tip"); });
@@ -131,7 +132,7 @@ const door = (() => {
   el.addEventListener("touchend", (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) slide(at + (dx < 0 ? 1 : -1)); }, { passive: true });
 
   return {
-    crew: (ground) => CREW[ground], onin() {}, is: (name) => name === "start" || name === "welcome" || name.startsWith("join-") || (name !== "join" && Object.hasOwn(FORMS, name) && (account.codes || !["code", "forgot", "newpass"].includes(name))),
+    crew: (ground) => CREW[ground], salto, onin() {}, is: (name) => name === "start" || name === "welcome" || name.startsWith("join-") || (name !== "join" && Object.hasOwn(FORMS, name) && (account.codes || !["code", "forgot", "newpass"].includes(name))),
     show(name, ground) {
       if (name === now) return; if (name === "code" && !mail) return void location.replace("#signup"); if (name === "newpass" && why !== "ready") return void location.replace("#forgot");
       clearInterval(timer); el.hidden = false; if (name === "start") { at = 0; start(ground); } else if (name === "welcome") welcome(); else if (name.startsWith("join-")) join(name); else form(name); scrollTo({ top: 0, behavior: "instant" }); now = name; if (name === "code") cells(); document.documentElement.classList.add("out");

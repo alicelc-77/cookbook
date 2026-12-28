@@ -15,6 +15,12 @@
       "maxDuration": 120
     }
   },
+  "crons": [
+    {
+      "path": "/api/wake",
+      "schedule": "0 5 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/vendor/(.*)",
