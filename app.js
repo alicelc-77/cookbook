@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const ICONS = {
   dots: `<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>`, globe: `<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`, film: `<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>`,
-  logout: `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>`, // Feather, the icon set on the Figma page, and a pot drawn to match
+  text: `<path d="M4 6h16M4 11h16M4 16h9"/>`, logout: `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>`, // Feather, the icon set on the Figma page, and a pot drawn to match
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
@@ -98,7 +98,7 @@ function applyChanges() {
   for (const [id] of added) if (!recipe(id)) RECIPES.push(rec({ id, title: "Untitled", source: "website", made: true, tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } }));
   for (const r of RECIPES) {
     r.base ??= metricRecipe(r); const mine = store.state.user[r.id] || {};
-    Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image) r.image = mine.image; if (r.made) r.from = r.link || mine.by ? null : mine.photo ? "your picture" : "your own notes"; r.by = mine.by;
+    Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image) r.image = mine.image; if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your picture") : "your own notes"; r.by = mine.by;
     const t = sorted(mine.tags || autoTags(r)); for (const g in GROUPS) t[g] ??= [];
     if (!mine.tags) for (const [x, g] of Object.entries(homes())) if (x.length > 3 && !t[g].includes(x) && !Object.values(TAGS).flat().includes(x) && plain(r.title).includes(plain(x))) t[g].push(x); // your tags find new recipes by title
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
@@ -247,12 +247,20 @@ function seasonLine(r) {
   return `<section class="season">${good.length ? `<p><b>In season now</b>${good.map(link).join(", ")}</p>` : ""}${bad.length ? `<p class="off"><b>Not in season</b>${bad.map((x) => `${link(x)} (${monthRange(x.m.mask)})`).join(", ")}</p>` : ""}</section>`;
 }
 const until = (mask, m) => { while (has(mask, m + 1)) m++; return m % 12; };
+const PHOTOS = [["https://commons.wikimedia.org/wiki/File:Autumn_Soup_(Unsplash).jpg", "Cala", "CC0"], ["https://commons.wikimedia.org/wiki/File:Okonomiyaki_in_Hiroshima_02.jpg", "ノボホショコロトソ", "CC BY 4.0"], ["https://commons.wikimedia.org/wiki/File:Yaki_udon_by_jetalone_in_Tsukishima,_Tokyo.jpg", "jetalone", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Agedashi_dofu_by_dbdbrobot_in_Boston.jpg", "dbdbrobot", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Tokyo_Udon_Noodles_With_Egg.jpg", "Alexander Klink", "CC BY 4.0"], ["https://commons.wikimedia.org/wiki/File:Okonomiyaki_004.jpg", "Sig.", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Modern_yaki,_okonomiyaki_and_rice_by_OiMax_in_Tokyo.jpg", "OiMax", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Okonomiyaki_and_beer_by_tsc_traveler_in_Osaka.jpg", "tsc_traveler", "CC BY 2.0"], ["https://commons.wikimedia.org/wiki/File:Okonomiyaki_at_Zoo_in_Kawaguchiko.jpg", "sergejf", "CC BY 2.0"]]; // the pictures of the onboarding
 const CREDIT = 'Seasons and tips: <a href="https://github.com/NunzioLangiulli/peak-season-database" target="_blank" rel="noopener">Peak Season Database</a> by Nunzio Langiulli, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, shortened, with data from <a href="https://www.eufic.org/en/explore-seasonal-fruit-and-vegetables-in-europe" target="_blank" rel="noopener">EUFIC</a>. Towns: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>, CC BY 4.0.';
 
-const blank = () => `<section class="blank"><img src="${faceSrc()}" alt=""><h2>Your cook book is empty</h2><p>Paste a link, take a picture or write a recipe yourself.</p><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button></section>`; // before the first recipe
+const blank = () => `<section class="nothing"><img src="${faceSrc()}" alt=""><h2>Your cook book is empty</h2><p>Paste a link, take a picture or write a recipe yourself.</p><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button></section>`; // before the first recipe
+
+// The landing until there is a recipe: the same page, with a link field where the search is and one place to drop the rest.
+const firsts = () => `<div class="firsts ${view.met ? "" : "hello"}"><h1>Add your first recipe</h1>
+    <form class="importf wayl" data-id="" novalidate><label for="from">From a link</label><div class="search">${icon("globe")}<input id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></div><button class="go" aria-label="Add this recipe"><b>Add</b>${icon("right")}</button><p class="oops" role="alert"></p></form>
+    ${dropBox("", `<span class="peeks" aria-hidden="true">${door.crew(homeGround()).slice(0, 3).map((n) => `<img src="assets/me-${n}.svg" alt="">`).join("")}</span>`)}<p class="oops" id="photooops" role="alert"></p>
+    <div class="more1"><button class="link" data-act="paste">From my notes</button><button class="link" data-act="write">Write it myself</button></div></div>`;
 
 const pages = {
   home() {
+    if (!RECIPES.length) return "";
     const row = ([id, b]) => `<section class="row"><div class="hd"><h2>${esc(b.name)}</h2>${badge(b.with)}<button class="round green" data-act="fill" data-id="${esc(id)}" aria-label="Add a recipe to ${esc(b.name)}">${icon("plus")}</button><a href="#book-${esc(id)}">See all</a></div>
       ${recipesIn(b).length ? `<div class="strip">${recipesIn(b).map(card).join("")}</div>` : "<p>No recipes in this cook book yet. Press + to add some.</p>"}</section>`;
     const now = place() ? inSeason(PRODUCE, place().country, thisMonth()).filter((x) => !x.m.year) : [], top = place() ? RECIPES.filter((r) => fit4(r).fits).sort(bySeason()).slice(0, 8) : [];
@@ -263,7 +271,6 @@ const pages = {
       : `<section class="row first"><div class="hd"><h2>Friends have been cooking</h2></div><div class="invite"><p>Add friends and family, and what they cook shows up here for you to try.</p><a class="btn" href="#settings-friends">${icon("plus")}Add someone</a></div></section>`;
     return `<div class="home"><section class="row first"><div class="hd"><h2>Cook books</h2><button class="round green" data-act="newbook" aria-label="New cook book">${icon("plus")}</button><a href="#cookbooks">See all</a></div><div class="strip books">${shelf()}</div></section>
       ${cooking}
-      ${RECIPES.length ? "" : blank()}
       <div class="hd all"><h2>All recipes</h2><a href="#recipes">See all ${RECIPES.length}</a></div><div class="grid">${[...RECIPES].sort(bySeason()).slice(0, 8).map(card).join("")}</div>
       <div class="addbox"><img src="assets/cocktail.svg" alt=""><button data-act="add">${icon("upload")}Add a recipe to the cookbook</button></div>
       ${Object.entries(booksOf(store.state)).map(row).join("")}${season}</div>`;
@@ -312,7 +319,7 @@ const pages = {
       friends: () => `<p class="intro">Share cook books and your shopping list with friends and family.</p><div class="people">${ps.map(([id, p]) => { const n = booksWith(id).length; return `<a class="person" href="#friend-${esc(id)}"><i style="background:${esc(p.colour)}">${initial(p.name)}</i><span><b>${esc(p.name)}</b><small>${n ? `${n} shared cook ${n === 1 ? "book" : "books"}` : "No shared cook books yet"}</small></span>${icon("next")}</a>`; }).join("")}${ex ? `<a class="person" href="#friend-${ex.id}"><i style="background:${ex.colour}">${initial(ex.name)}</i><span><b>${ex.name}</b><small>Example friend, ${count(ex.recipes.length)}</small></span>${icon("next")}</a>` : ""}
       <form class="personf"><h2><label for="person">Add someone</label></h2><div><input class="field" id="person" maxlength="40" autocomplete="off" placeholder="Their name"><button class="btn">Add</button></div><p>For now this only sets up the sharing on your side. They can sign in, and you can see their recipes, once Cook Book is online with accounts.</p></form></div>`,
     };
-    return `<div class="setpage"><h1>Settings</h1><nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#settings-${k}" ${k === tab ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>${pages[tab]()}</div>`;
+    return `<div class="setpage"><h1>Settings</h1><nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#settings-${k}" ${k === tab ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>${pages[tab]()}<p class="short credit2">Photos in the introduction: ${PHOTOS.map(([url, by, licence]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(by)}</a> (${licence})`).join(", ")}. Cropped.</p></div>`;
   },
   // Laid out like the search page in Figma, with the panel working like Mob's: sorting on top, then plain
   // lists with a count, where the picked ones turn black.
@@ -482,13 +489,13 @@ function render() {
   if (store.ready) kept("session", known ? "in" : "out");
   if (!known) { $("#hero").hidden = true; $("#main").innerHTML = ""; document.title = "Cook Book"; return door.show(route()[0], homeGround()); } door.hide();
   const [name, id] = route(), old = $(".tray")?.scrollLeft, strips = [...document.querySelectorAll(".strip")].map((s) => s.scrollLeft);
-  $("#hero").hidden = name !== "home";
+  $("#hero").hidden = name !== "home"; $("#first").innerHTML = "";
   dress1($("#bar .me img"), faceSrc()); // the landing page has its own, below
-  if (name === "home") paintHero();
+  if (name === "home") { paintHero(); if (!RECIPES.length) $("#first").innerHTML = firsts(); }
   $("#main").innerHTML = pages[name](id);
   const mon = $(".months [aria-pressed=true]"); if (mon) mon.parentNode.scrollLeft = mon.offsetLeft - mon.parentNode.clientWidth / 2;
   if (old && $(".tray")) $(".tray").scrollLeft = old;
-  document.querySelectorAll(".strip").forEach((s, i) => { s.scrollLeft = strips[i] || 0; });
+  document.querySelectorAll(".strip").forEach((s, i) => { s.scrollLeft = strips[i] || 0; }); if ($(".firsts")) view.met = true;
   document.title = name === "theirs" ? `${friendRecipe(store.state, id).r.title} · Cook Book` : name === "recipe" ? `${recipe(id).title} · Cook Book` : name === "season" ? `${crop(id).name} · Cook Book` : "Cook Book";
 }
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
@@ -537,7 +544,7 @@ function surprise(button) {
 let toastTimer;
 function toast(text, back) { const t = $("#toast"), host = $("#dlg").open ? $("#dlg") : document.body; if (t.parentNode !== host) host.append(t); t.textContent = text; if (back) { const b = document.createElement("button"); b.textContent = back.label; const { label, ...data } = back; Object.assign(b.dataset, data); t.append(b); } t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), back ? 7000 : 2600); }
 // Recipes with a link fill themselves in. /api/import reads the page, and it only runs on the hosted app.
-const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "That site doesn't let the app read its pages.", none: "There is no written recipe on that page.", video: "The recipe isn't written under this video. Save the video to your phone or computer and use Add from a video." };
+const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "That site doesn't let the app read its pages.", none: "There is no written recipe on that page.", video: "The recipe isn't written under this video. Save the video to your phone or computer and add it here.", silent: "The recipe isn't written under this video." };
 const fetching = { id: null, off: !!window.claude?.use, asked: new Set() };
 const missed = (r) => store.state.user[r.id]?.miss;
 const wants = (r) => { // never over something you wrote yourself, or under a note that hangs on a step
@@ -559,48 +566,69 @@ async function fillIn() {
 }
 const waiting = (r) => { // what an empty recipe says about itself
   const paste = `<button class="btn light" data-act="paste" data-id="${r.id}">${icon("upload")}Paste the text</button>`, write = `<button class="btn light" data-act="add" data-id="${r.id}">${icon("camera")}From a picture</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Write it yourself</a>`;
-  if (r.link && missed(r)) return ["The recipe didn't come through", WHY[missed(r).why] || WHY.refused, `<button class="btn" data-act="refetch" data-id="${r.id}">Try again</button>${paste}${write}`];
+  if (r.link && missed(r)) return ["The recipe didn't come through", WHY[missed(r).why === "video" && !helped ? "silent" : missed(r).why] || WHY.refused, `<button class="btn" data-act="refetch" data-id="${r.id}">Try again</button>${paste}${write}`];
   if (r.link && !fetching.off && wants(r)) return ["Getting the recipe", `The ingredients and steps are on their way from ${site(r)}.`, "", true];
   if (r.link) return ["Not filled in yet", `This fills itself in from ${site(r)} once the app is online. The preview can't open other websites.`, paste + write];
   return ["Not filled in yet", `Your Notion page has no link, ingredients or steps${r.from ? `. The recipe is in ${r.from}` : ""}.`, `<button class="btn" data-act="add" data-id="${r.id}">${icon("plus")}Add its link or a picture</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Write it yourself</a>`];
 };
 const nameOf = (link) => { const t = decodeURI(new URL(link).pathname).split("/").filter((x) => /[a-z]{3}/i.test(x)).pop() || new URL(link).hostname.replace(/^www\./, ""); return cap(t.replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").replace(/\b\d+\b/g, "").trim()) || "New recipe"; };
+// The window has the same fields as the first landing, so that one lets go of them until the window is closed.
+const lend = () => document.querySelectorAll(".firsts [id]").forEach((x) => x.removeAttribute("id"));
+$("#dlg").addEventListener("close", () => { if ($(".firsts")) render(); });
 function importDialog(r) {
+  lend();
   dialog(r ? "Add its link" : "Add a recipe", `<form class="importf" data-id="${r ? r.id : ""}"><label class="fill"><b>Paste a link</b><small>The recipe fills itself in, without the story around it.</small><input class="field" id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></label><p class="oops" role="alert"></p></form>
-    <div class="shoots">${photoTile(r ? r.id : "")}${ON.video ? filmTile(r ? r.id : "") : ""}</div><p class="oops" id="photooops" role="alert"></p>
-    <div class="or"><button class="tag" data-act="paste" data-id="${r ? r.id : ""}">Paste text instead</button>${r ? "" : `<button class="tag" data-act="write">Write it yourself</button>`}</div>`);
+    ${dropBox(r ? r.id : "")}<p class="oops" id="photooops" role="alert"></p>
+    <div class="or"><button class="tag" data-act="paste" data-id="${r ? r.id : ""}">From my notes</button>${r ? "" : `<button class="tag" data-act="write">Write it yourself</button>`}</div>`);
   if (matchMedia("(hover:hover)").matches) $("#from").focus(); // on a phone the keyboard would cover the picture button
 }
-// The recipe is read as soon as a picture is chosen, dropped or pasted. Closing the window stops it.
-const photoTile = (id) => `<label class="shoot"><input type="file" id="photo" data-id="${esc(id)}" accept="image/*" multiple>${icon("camera")}<b>Add from a picture</b><small>A cook book page, a package or a screenshot. Printed text, not handwriting.</small></label>`;
-const filmTile = (id) => `<label class="shoot"><input type="file" id="film" data-id="${esc(id)}" accept="video/*">${icon("film")}<b>Add from a video</b><small>Up to 2 minutes. What is said and shown becomes the ingredients and steps.</small></label>`;
+// Video and translation need a key on the server. Until it says that it has one, they are not offered.
+let helped = false;
+if (!window.claude?.use && /^http/.test(location.protocol)) fetch("/api/ready").then((r) => r.ok && r.json()).then((x) => { if (x?.ready !== true) return; helped = true; const b = $(".firsts .shoot"); if (b) b.outerHTML = dropBox($("#any", b).dataset.id, $(".peeks", b)?.outerHTML); }).catch(() => {});
+// One place for pictures, videos and texts: what was dropped, pasted or chosen decides how it is read. It starts by itself, and closing the window stops it.
+const ANY = () => `image/*,${helped ? "video/*," : ""}text/plain,.txt,.md,.heic`, isFilm = (f) => /^video\//.test(f.type) || /\.(?:mov|mp4|m4v|webm)$/i.test(f.name), isPicture = (f) => /^image\//.test(f.type) || /\.hei[cf]$/i.test(f.name), isText = (f) => /^text\/(?:plain|markdown)/.test(f.type) || /\.(?:txt|md)$/i.test(f.name);
+const dropBox = (id, more = "") => `<label class="shoot">${more}<input type="file" id="any" data-id="${esc(id)}" accept="${ANY()}" multiple><span class="takes" aria-hidden="true">${icon("camera")}${helped ? icon("film") : ""}${icon("text")}</span><b><span class="fine">${helped ? "Drop a picture, a video or a text" : "Drop a picture or a text"}</span><span class="thumb">${helped ? "Add a picture or a video" : "Add a picture"}</span></b><small><span class="fine">You can also paste it, or <u>choose a file</u>.</span><span class="thumb">${helped ? "A cook book page, a screenshot, or a video up to 2 minutes." : "A cook book page or a screenshot."}</span></small></label>`;
+const anyBox = () => ($("#dlg").open ? $("#dlg #any") : $(".firsts #any"));
+const sorry = (t) => { $("#photooops").textContent = t; };
+function takeFiles(files, id) {
+  files = [...files]; const film = files.find(isFilm), text = files.find(isText); if (!files.length) return;
+  if (files.some(isPicture)) return void fromPhotos(files, id);
+  if (film && helped) return void fromFilm(film, id);
+  if (text) return void text.text().then((t) => takeText(t, id));
+  sorry(helped ? "This kind of file can't be read. Try a picture, a video or a text." : film ? "Videos can't be read yet. Try a picture or a text." : "This kind of file can't be read. Try a picture or a text.");
+}
+function takeText(text, id) { // a link is followed, anything else is searched for a recipe
+  text = text.trim(); if (!text) return; const old = recipe(id); if (!/\s/.test(text) && goodLink(text)) return followLink(text, old);
+  const got = recipeFromText(text); if (got) return keepText(got, old); pasteDialog(old, old?.link || "", "No ingredients were found in this text. Put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = text;
+}
+function keepText(got, old, link = old?.link || "") { const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`); }
 async function fromFilm(file, id) {
   if (!file || photoStop) return; const old = recipe(id), stop = (photoStop = new AbortController());
   dialog("Watching your video", `<div class="reading"><div class="shots film" data-n="1"><span>${icon("film")}</span><i></i></div><p role="status">Looking at the pictures and listening to the cook.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
   const say = (k, still) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; if (still && $(".film span")) $(".film span").innerHTML = `<img src="${still}" alt="">`; };
   try {
     const got = await askServer("video", await watchFilm(file, stop.signal, (k, still) => say(k * .7, still)), stop.signal); say(1); if (stop.signal.aborted) return;
-    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: true, unsure: [] }));
+    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: true, unsure: got.unsure }));
     photoStop = null; $("#dlg").close(); go(`#recipe-${to}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
   } catch (e) { if (!stop.signal.aborted) { photoStop = null; importDialog(old); $("#photooops").textContent = serverWhy(e); } }
   finally { if (photoStop === stop) photoStop = null; }
 }
 let photoStop = null;
 async function fromPhotos(files, id) {
-  files = [...files].filter((f) => /^image\//.test(f.type) || /\.hei[cf]$/i.test(f.name)); if (!files.length || photoStop) return;
+  files = [...files].filter(isPicture); if (!files.length || photoStop) return;
   const old = recipe(id), stop = (photoStop = new AbortController()), urls = files.slice(0, 3).map((f) => URL.createObjectURL(f));
   dialog("Reading your picture", `<div class="reading"><div class="shots" data-n="${urls.length}">${urls.map((u) => `<span><img src="${u}" alt=""></span>`).join("")}<i></i></div><p role="status">Copying the ingredients and steps. The first time takes a little longer.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
   for (const i of document.querySelectorAll(".shots img")) i.onerror = () => { i.parentNode.innerHTML = icon("camera"); };
   try {
     const got = await readPhotos(files, stop.signal, (k) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; }); if (stop.signal.aborted) return;
-    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, unsure: got.unsure }));
+    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: false, unsure: got.unsure }));
     photoStop = null; $("#dlg").close(); go(`#recipe-${to}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
   } catch (e) { if (!stop.signal.aborted) { photoStop = null; if (e?.code === "text") { pasteDialog(old, old?.link || "", "This is the text in your picture. Keep the ingredients and the steps, and put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = e.text; } else { importDialog(old); $("#photooops").textContent = photoWhy(e); } } }
   finally { urls.forEach((u) => URL.revokeObjectURL(u)); if (photoStop === stop) photoStop = null; }
 }
 $("#dlg").addEventListener("close", () => { photoStop?.abort(); photoStop = null; });
 // What was hard to read stays on the recipe until it is changed or said to be right.
-const unsureBox = (id) => { const l = store.state.user[id]?.unsure; return l?.length ? `<section class="unsure">${icon("camera")}<div><h2>Check these words</h2><p>They were hard to read in your picture: ${l.map((x) => `<b>${esc(x)}</b>`).join(", ")}.</p><div><a class="btn" href="#edit-${id}">${icon("edit")}Edit</a><button class="btn light" data-act="sure" data-id="${id}">It's right</button></div></div></section>` : ""; };
+const unsureBox = (id) => { const l = store.state.user[id]?.unsure; return l?.length ? `<section class="unsure">${icon(store.state.user[id].film ? "film" : "camera")}<div><h2>Check these words</h2><p>They were hard to ${store.state.user[id].film ? "make out in your video" : "read in your picture"}: ${l.map((x) => `<b>${esc(x)}</b>`).join(", ")}.</p><div><a class="btn" href="#edit-${id}">${icon("edit")}Edit</a><button class="btn light" data-act="sure" data-id="${id}">It's right</button></div></div></section>` : ""; };
 function pasteDialog(r, link = "", why = "") {
   dialog(r ? "Paste the recipe" : "Paste a recipe", `<form class="importf pasted" data-id="${r ? r.id : ""}" data-link="${esc(link)}">${why ? `<p class="why">${why}</p>` : ""}<label class="fill"><b>Recipe text</b><small>${goodLink(link) ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open the recipe</a>, select the whole page, copy it and paste it here.` : "Copy a whole page, a caption or your own notes."} The story and the comments are left out.</small><textarea id="pastebox" rows="9"></textarea></label><p class="oops" role="alert"></p><div class="bar"><button class="btn">Get the recipe</button></div></form>`);
   $("#pastebox").focus();
@@ -612,12 +640,14 @@ function saveRecipe(old, got, link = "") { // a recipe that is there already kee
   delete view.serves[id]; delete view.typed?.[id]; return id;
 }
 function importRecipe(f) {
-  const old = recipe(f.dataset.id), oops = (t) => { $(".importf .oops").textContent = t; };
+  const old = recipe(f.dataset.id), oops = (t) => { $(".oops", f).textContent = t; };
   if (f.matches(".pasted")) {
     const got = recipeFromText($("#pastebox").value); if (!got) return oops("No ingredients found in this text. Copy the part with the ingredients too.");
-    const id = saveRecipe(old, got, f.dataset.link); $("#dlg").close(); go(`#recipe-${id}`); return toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
+    return keepText(got, old, f.dataset.link);
   }
-  const link = $("#from").value.trim(); if (!goodLink(link)) return oops(WHY.link);
+  const link = $("#from").value.trim(); if (!goodLink(link)) return oops(WHY.link); followLink(link, old);
+}
+function followLink(link, old) {
   const same = RECIPES.find((x) => x.link === link && x.id !== old?.id); $("#dlg").close();
   if (same) { go(`#recipe-${same.id}`); return toast("You already have this recipe"); }
   const id = old ? old.id : saveRecipe(null, { title: nameOf(link), ingredients: [], steps: [] }, link);
@@ -724,7 +754,6 @@ function fills(book, q) {
   const own = mine.length ? `<section><h3>Your recipes <small>${mine.length}</small></h3><div class="pick">${mine.slice(0, cut).map((r) => row(r, b.recipes.includes(r.id), `data-act="inbook" data-id="${r.id}"`, by(r) ? `<small>Your copy from ${esc(by(r).name)}</small>` : "")).join("")}</div>${mine.length > cut ? `<button class="link" data-act="allmine">Show ${mine.length - cut} more</button>` : ""}</section>` : "";
   return q ? own + fr : fr + own; // with nothing typed your own list is long, so friends would never be seen under it
 }
-const ON = { video: false, translate: false }; // both need a function on the server
 // Reading a recipe in another language. The original stays as it is; diet, amounts and the shopping list work from it.
 const TONGUES = { en: "English", fr: "Français", es: "Español", it: "Italiano", de: "Deutsch", pt: "Português", nl: "Nederlands", ca: "Català", pl: "Polski", ro: "Română", sv: "Svenska", da: "Dansk", el: "Ελληνικά", tr: "Türkçe", uk: "Українська", ar: "العربية", hi: "हिन्दी", zh: "中文", ja: "日本語", ko: "한국어", vi: "Tiếng Việt" };
 view.tongue = {};
@@ -801,7 +830,7 @@ function openMenu(b) {
 const dots3 = (id) => `<button class="ia dots3" data-act="dots" data-id="${esc(id)}" aria-label="More" title="More" aria-haspopup="true" aria-expanded="false">${icon("dots")}</button>`;
 function openDots(b, id) {
   const m = $("#menu"), box = b.getBoundingClientRect(), w = document.documentElement.clientWidth, right = Math.min(Math.max(16, w - box.right - 200), w - 286), r = anyRecipe(id);
-  m.innerHTML = [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(ON.translate ? [["translate", "globe", "Translate"]] : [])])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}">${icon(ic)}${l}</button>`).join("");
+  m.innerHTML = [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(helped ? [["translate", "globe", "Translate"]] : [])])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}">${icon(ic)}${l}</button>`).join("");
   m.style.top = `${box.bottom + 8 + 190 > innerHeight ? Math.max(8, box.top - 178) : box.bottom + 8}px`; m.style.right = `${right}px`; m.style.setProperty("--from", `${box.left + box.width / 2 - (w - right - 270)}px`); m.setAttribute("aria-label", "More");
   m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("button", m).focus({ preventScroll: true });
 }
@@ -906,7 +935,7 @@ const acts = {
   todiet(d, b, e) { e.preventDefault(); $("#dlg").close(); go("#settings-diet"); setTimeout(() => { $("#kg").focus({ preventScroll: true }); }, 60); },
   setting(d) { store.change((s) => setApp(s, "settings", { [d.k]: d.v })); $(`.set [data-k="${d.k}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); if (d.k === "home") kept("home", d.v); },
   fold: () => toFold("instant"),
-  add(d) { importDialog(d.id && recipe(d.id)); },
+  add(d) { if (!d.id && $(".firsts")) { scrollTo({ top: 0, behavior: "smooth" }); return $("#from").focus({ preventScroll: true }); } importDialog(d.id && recipe(d.id)); },
   refetch(d) { fetching.asked.add(d.id); fetching.off = !!window.claude?.use; store.change((s) => setUser(s, d.id, { miss: null })); fillIn(); },
   paste(d) { pasteDialog(d.id && recipe(d.id), $("#from")?.value.trim() || recipe(d.id)?.link || ""); },
   toplan() { $("#dlg").close(); view.week = 0; go("#planner"); },
@@ -1123,8 +1152,7 @@ document.addEventListener("input", (e) => {
 $(".find").addEventListener("submit", (e) => { e.preventDefault(); $("#q2").value = $("#q1").value; go("#recipes"); });
 document.addEventListener("pointerdown", (e) => { if (e.target.closest("#places")) e.preventDefault(); }); // keeps the field from losing focus before the press lands
 document.addEventListener("change", (e) => {
-  if (e.target.id === "film") return void fromFilm(e.target.files[0], e.target.dataset.id);
-  if (e.target.id === "photo") return void fromPhotos(e.target.files, e.target.dataset.id);
+  if (e.target.id === "any") { takeFiles(e.target.files, e.target.dataset.id); e.target.value = ""; return; }
   const key = e.target.dataset?.tick; if (key) { const l = lineOf(key), is = e.target.checked ? "done" : ""; if (l) store.change((s) => markLine(s, l, is)); return; }
 }); document.addEventListener("change", (e) => { // leaving the field with a whole name in it is enough
   if (e.target.id !== "city") return; const text = e.target.value.trim(); if (!text) { if (settings().place) setPlace(null); return; }
@@ -1136,11 +1164,11 @@ addEventListener("pagehide", flush);
 let drag = null;
 document.addEventListener("dragstart", (e) => { const el = e.target.closest?.(".meal, .mini"); if (!el) return; drag = { ...el.dataset }; el.classList.add("drag"); e.dataTransfer.setData("text/plain", el.innerText); });
 document.addEventListener("dragend", (e) => { drag = null; e.target.classList?.remove("drag"); document.querySelectorAll(".over").forEach((x) => x.classList.remove("over")); });
-const dropped = (e) => !drag && $("#photo") && $("#dlg").open && [...(e.dataTransfer?.types || [])].includes("Files");
-document.addEventListener("dragover", (e) => { if (dropped(e)) { e.preventDefault(); return $(".shoot").classList.add("over"); } const s = drag && e.target.closest?.(".slot"); document.querySelectorAll(".over").forEach((x) => x !== s && x.classList.remove("over")); if (s) { e.preventDefault(); s.classList.add("over"); } });
-document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $(".shoot")?.classList.remove("over"); });
+const dropped = (e) => { const kinds = [...(e.dataTransfer?.types || [])]; return !drag && anyBox() && (kinds.includes("Files") || (!e.target.closest?.("input, textarea") && kinds.some((k) => /^text\/(?:plain|uri-list)$/.test(k)))); };
+document.addEventListener("dragover", (e) => { if (dropped(e)) { e.preventDefault(); return anyBox().closest(".shoot").classList.add("over"); } const s = drag && e.target.closest?.(".slot"); document.querySelectorAll(".over").forEach((x) => x !== s && x.classList.remove("over")); if (s) { e.preventDefault(); s.classList.add("over"); } });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.querySelectorAll(".shoot").forEach((x) => x.classList.remove("over")); });
 document.addEventListener("drop", (e) => {
-  if (dropped(e)) { e.preventDefault(); $(".shoot").classList.remove("over"); return void fromPhotos(e.dataTransfer.files, $("#photo").dataset.id); }
+  if (dropped(e)) { e.preventDefault(); const box = anyBox(), id = box.dataset.id, d = e.dataTransfer; box.closest(".shoot").classList.remove("over"); return d.files.length ? takeFiles(d.files, id) : takeText((d.getData("text/uri-list") || d.getData("text/plain")).replace(/^#.*\n?/gm, ""), id); }
   const s = drag && e.target.closest?.(".slot"); if (!s) return;
   e.preventDefault(); const d = drag, to = s.dataset; drag = null;
   if (d.id) plan(d.id, to.day, to.meal); else store.change((x) => planMove(x, { day: d.day, meal: d.meal, index: +d.i }, { day: to.day, meal: to.meal }));
@@ -1160,14 +1188,13 @@ const START = { occasion: ["Weeknight", "Dinner", "Apéro"], theme: ["Asian", "I
 const heroTags = () => { $("#hero .tags").innerHTML = !RECIPES.length ? "" : Object.entries(START).flatMap(([g, ts]) => ts.map(named).flatMap((t) => { const to = homeOf(g, t); return staying(to, [t]).map(() => tagBtn(to, t)); })).join(""); };
 // Setting a picture again, even to the same address, starts its animation over. The page is drawn again each time a recipe fills itself in.
 function dress1(img, src) { if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; } }
-let intro = true; // the letters of the logo spring up once, when the page loads
 function paintHero() {
   heroTags();
   const ground = homeGround(), mine = profile().me.split("-")[1];
   $("#hero").className = `${ground}${RECIPES.length ? "" : " bare"}`;
   $("#hero .me").classList.toggle("clash", ground === mine);
   dress1($("#hero .me img"), faceSrc().replace("-purple.", ground === "lime" || ground === "orange" ? "-violet." : "-purple.")); // the lighter purple Figma uses on these two
-  dress1($("#hero .logo"), `assets/logo-${ground === "black" ? "white" : "black"}${intro ? "-intro" : ""}.svg`);
+  dress1($("#hero .logo"), `assets/logo-${ground === "black" ? "white" : "black"}.svg`);
 }
 document.querySelectorAll(".search>span").forEach((s) => { s.outerHTML = icon("search"); });
 $(".go span").outerHTML = icon("right");
@@ -1179,24 +1206,18 @@ const dashOf = (w) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns=
 const fit = () => { const w = innerWidth > 760 ? document.documentElement.clientWidth / 1728 : 1; for (const [k, min] of [["--z", .7], ["--zm", .86]]) document.documentElement.style.setProperty(k, Math.min(1, Math.max(min, w))); const w2 = +(1.5 / Math.min(1, Math.max(.86, w))).toFixed(3), st = $("#main").style; st.setProperty("--k", w2 / 1.5); st.setProperty("--dash", dashOf(w2)); }; // only main is scaled this way
 fit(); addEventListener("resize", fit);
 matchMedia("(max-width:760px)").addEventListener("change", () => { if (route()[0] === "recipes") render(); });
-// A pasted link starts by itself. A typed one starts with Enter.
-document.addEventListener("paste", (e) => { if ($("#photo") && e.clipboardData?.files.length) { e.preventDefault(); return void fromPhotos(e.clipboardData.files, $("#photo").dataset.id); } if (e.target.id === "from") setTimeout(() => { if (goodLink($("#from")?.value.trim())) importRecipe($(".importf")); }, 0); });
+// What is pasted starts by itself: a link, a picture, a video or a text. A typed link starts with Enter.
+document.addEventListener("paste", (e) => {
+  const box = anyBox(), d = e.clipboardData, text = d?.getData("text/plain").trim() || "", from = e.target.id === "from"; if (!box || (!from && e.target.closest?.("input, textarea"))) return;
+  if (d?.files.length) { e.preventDefault(); return takeFiles(d.files, box.dataset.id); }
+  if (goodLink(text) && !/\s/.test(text) ? true : from ? /\n/.test(text) : text) { e.preventDefault(); takeText(text, box.dataset.id); }
+});
 let failed = false;
 store.onchange = () => { setTimeout(fillIn, 0); if (route()[0] === "edit" && $(".editf")) return; if (!["note", "name", "city", "kg", "cm", "age"].includes(document.activeElement?.id)) render(); };
 store.onerror = () => { if (!failed) toast("Your last change couldn't be saved. It will be lost when you close the page."); failed = true; };
 let was = route()[0];
-addEventListener("hashchange", () => { flush(); view.moved = true; intro = false; const now = route()[0]; if (now === "home" && was !== "home" && !GROUNDS.includes(settings().home)) nextGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
-if (route()[0] !== "home") $("#bar .brand img").src = "assets/logo-black-intro.svg";
-// The logo plays its loading movement again every three minutes. A new address makes the picture start over.
-let replay = 0;
-setInterval(() => {
-  if (document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches) return; replay++;
-  for (const img of document.querySelectorAll("#hero .logo, #bar .brand img")) {
-    const still = img.src.replace(/-intro|\?.*$/g, ""); img.onerror = () => { img.onerror = null; img.src = still; };
-    img.src = `${still.replace(".svg", "-intro.svg")}?${replay}`;
-  }
-}, 180000);
-door.onin = (text) => { history.replaceState(null, "", "#home"); intro = true; delete $("#hero .logo").dataset.src; store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
+addEventListener("hashchange", () => { flush(); view.moved = true; const now = route()[0]; if (now === "home" && was !== "home" && !GROUNDS.includes(settings().home)) nextGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
+door.onin = (text) => { history.replaceState(null, "", "#home"); store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
 render();
 store.start();
 }

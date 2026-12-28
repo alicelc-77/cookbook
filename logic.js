@@ -13,17 +13,17 @@ const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 const WORDS = {
   theme: {
     Izakaya: "japan|izakaya|okonomiyaki|agedashi|teriyaki|karaage|miso|ponzu|dashi|umeshu|furikake|yakitori|gyoza|ramen|udon|donburi|tempura",
-    Asian: "asia|chin|korea|thai|vietnam|sichuan|szechuan|kung pao|mapo|kimchi|pad thai|nasi goreng|banh mi|wok|stir fr|soy sauce|fish sauce|gochu|rice cake|dumpling|curry",
-    Trattoria: "ital|pasta|spaghetti|risotto|polenta|ravioli|lasagn|gnocchi|pesto|pizza|milanes|tiramisu",
+    Asian: "asia|chin(?:a|ese)|korea|thai|vietnam|sichuan|szechuan|kung pao|mapo|kimchi|pad thai|nasi goreng|banh mi|wok|stir[ -]?fr|bibimbap|bulgogi|satay|laksa|\\bpho\\b|bao\\b|tom (?:yum|kha)|rice cake|dumpling|curry",
+    Trattoria: "ital|minestrone|pasta|spaghetti|risotto|polenta|ravioli|lasagn|gnocchi|pesto|pizza|milanes|tiramisu",
     Spanish: "espan|spanish|paella|arroz|lenteja|tortilla|albondiga|sofrito|escabeche|gazpacho|croqueta|cazuela|importancia",
     Mezze: "hummus|tahini|harissa|falafel|zaatar|shakshuka|baba|tabbouleh|halloumi|berenjenas? rellena",
-    Bistro: "french|cassoulet|gratin|quiche|vinaigrette|bourguignon|cazadora|souffle|tarte",
+    Bistro: "french|wellington|en croute|pithivier|blanquette|confit|ratatouille|cassoulet|gratin|quiche|vinaigrette|bourguignon|cazadora|souffle|tarte",
     Comfort: "stew|guiso|kohl|wurst|roast|soup|sopa|pie|burger",
     Picnic: "sandwich|baguette|picnic|wrap",
   },
   dish: {
     Soup: "soup|sopa|crema|minestrone|broth|ramen|stew", Salad: "salad|ensalada", Drink: "cocktail|cocktial|spritz|lemonade|smoothie",
-    Dessert: "(?<!rice )cakes?|tart|cookie|ice cream|tiramisu|brownie|pudding|postre", Basics: "(?:.*(?:sauce|pesto|sofrito|furikake|stock|dressing|seasoning|paste)$)",
+    Dessert: "(?<!rice )cakes?|tart(?!ar)|cookie|ice cream|tiramisu|brownie|pudding|postre", Basics: "(?:.*(?:sauce|pesto|sofrito|furikake|stock|dressing|seasoning|paste)$)",
     Starter: "dip|croqueta|tapas|bruschetta", Side: "side|slaw|escabeche|cabbage|cauliflower",
   },
   season: {
@@ -31,12 +31,22 @@ const WORDS = {
     Summer: "summer|verano|tomat|cucumber|eggplant|aubergine|berenjena|calabacin|courgette|zucchini|gazpacho|umeshu|escabeche", Spring: "primavera|asparag|esparrago|artichoke|alcachofa|barlauch|wild garlic",
   },
 };
+// What a kitchen smells of. One of these proves nothing, since soy sauce goes in a mushroom Wellington too: it takes two different ones.
+const SIGNS = {
+  Izakaya: ["miso", "mirin", "\\bsake\\b", "dashi|kombu|bonito|katsuobushi", "\\bnori\\b", "furikake|shichimi|togarashi", "ponzu|yuzu", "wasabi", "udon|soba|ramen", "panko", "tenkasu|okonomi"],
+  Asian: ["soy sauce|tamari|salsa de soja|sauce soja", "fish sauce|oyster sauce|hoisin", "sesame oil|toasted sesame", "\\bginger|jengibre|gingembre", "rice (?:vinegar|wine)|shaoxing", "gochu|sriracha|sambal|doubanjiang|sichuan|szechuan|chil(?:l)?i (?:oil|crisp)", "\\btofu|tempeh", "kimchi|pak choi|bok choy|napa", "lemongrass|galangal|kaffir|thai basil", "coconut milk", "rice noodle|glass noodle|rice paper", "curry paste|garam masala"],
+  Trattoria: ["pasta|spaghetti|penne|rigatoni|tagliatelle|linguine|lasagn|gnocchi|orzo", "parmesan|parmigiano|pecorino|grana", "mozzarella|burrata|ricotta|mascarpone|gorgonzola", "\\bbasil\\b|albahaca", "pancetta|guanciale|prosciutto|nduja", "polenta|arborio|carnaroli", "passata|san marzano|sun[- ]dried tomato"],
+  Spanish: ["pimenton|smoked paprika", "chorizo|jamon|morcilla", "\\bsaffron|azafran", "sherry|jerez", "piquillo|noras?\\b", "manchego", "garbanzos?|alubias?|judion"],
+  Mezze: ["tahini", "sumac|za.?atar|harissa|ras el hanout", "pomegranate", "chickpea", "\\bfeta|halloumi|labneh", "bulgur|couscous|freekeh", "\\bcumin|comino"],
+  Bistro: ["puff pastry|shortcrust|hojaldre|pate (?:feuilletee|brisee)", "tarragon|estragon|chervil|herbes de provence", "dijon", "(?:red|white) wine(?! vinegar)|cognac|brandy", "creme fraiche|double cream", "gruyere|comte\\b|roquefort|\\bbrie", "\\bthyme|bay lea", "\\bshallot", "chestnut(?! mushroom)", "\\bcapers|cornichon"],
+};
+const smellsOf = (items) => { const [[k, n], [, next]] = Object.entries(SIGNS).map(([k, l]) => [k, l.filter((x) => new RegExp(`(?:^|[^a-z])(?:${x})`).test(items)).length]).sort((a, b) => b[1] - a[1]); return n >= 2 && n > next ? [k] : []; };
 const ANIMAL = /meat|pork|beef|veal|lamb|chicken|turkey|duck|bacon|ham\b|jamon|chorizo|sausage|wurst|mince|fish|salmon|tuna|cod\b|anchov|shrimp|prawn|squid|clam|mussel|oyster|katsuobushi|bonito|dashi|gelatin|lard|worcestershire|pancetta|guanciale|nduja|ponzu|kimchi/;
 const DAIRY = /egg|milk|butter|cream|cheese|yog|honey|pecorino|parmesan|ricotta|mozzarella|feta|mayonnaise|ghee/;
 function autoTags(r) {
   const t = { ...r.tags }, title = plain(r.title), items = r.ingredients.map((i) => plain(i.name)).join(", "), time = minutes(r);
   const none = (g) => !t[g]?.length, match = (g, text) => Object.keys(WORDS[g]).filter((k) => new RegExp(`(^|[^a-z])(${WORDS[g][k]})`).test(text));
-  if (none("theme")) { const by = match("theme", title); t.theme = by.length ? by : match("theme", items).slice(0, 1); }
+  if (none("theme")) { const by = match("theme", title); t.theme = by.length ? by : smellsOf(items); }
   if (none("dish")) t.dish = [match("dish", title)[0] || "Main"];
   if (none("season")) { // the word that comes first in the title decides
     const text = `${title}, ${plain(r.main || "")}`, at = (k) => text.search(new RegExp(`(^|[^a-z])(${WORDS.season[k]})`));

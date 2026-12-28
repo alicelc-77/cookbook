@@ -14,3 +14,25 @@ In Vercel, import this repository, keep the settings as they are, and deploy. Ev
 ## Not built yet
 
 Recipes, notes and plans are saved in the visitor's browser (`store.js`). Accounts, an online database and friends come next.
+
+## Recipes from a video, and translation
+
+`api/video.js` and `api/translate.js` use the free plan of [Groq](https://console.groq.com). Make a key there and add it to
+the Vercel project as `GROQ_API_KEY` (Settings, Environment Variables), then deploy again. Don't add a payment card to that
+account: without one it can't charge anything. The free plan allows about 100 requests a day for each model, shared by
+everyone who uses the app, and the app says so when the day is used up.
+Without the key, `api/ready.js` says so and the app doesn't offer video or translation.
+
+## Pictures in the onboarding
+
+From Wikimedia Commons, cropped. CC BY asks for a credit, so the bottom of the settings page names everyone (`PHOTOS` in `app.js`).
+
+- `assets/hello-pumpkin-soup.jpg`: Cala, CC0, https://commons.wikimedia.org/wiki/File:Autumn_Soup_(Unsplash).jpg
+- `assets/hello-okonomiyaki.jpg`: ノボホショコロトソ, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Okonomiyaki_in_Hiroshima_02.jpg
+- `assets/hello-yaki-udon.jpg`: jetalone, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Yaki_udon_by_jetalone_in_Tsukishima,_Tokyo.jpg
+- `assets/hello-agedashi-tofu.jpg`: dbdbrobot, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Agedashi_dofu_by_dbdbrobot_in_Boston.jpg
+- `assets/hello-udon.jpg`: Alexander Klink, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Tokyo_Udon_Noodles_With_Egg.jpg
+- `assets/hello-okonomiyaki-cut.jpg`: Sig., CC BY 2.0, https://commons.wikimedia.org/wiki/File:Okonomiyaki_004.jpg
+- `assets/hello-teppan.jpg`: OiMax, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Modern_yaki,_okonomiyaki_and_rice_by_OiMax_in_Tokyo.jpg
+- `assets/hello-beer.jpg`: tsc_traveler, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Okonomiyaki_and_beer_by_tsc_traveler_in_Osaka.jpg
+- `assets/hello-counter.jpg`: sergejf, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Okonomiyaki_at_Zoo_in_Kawaguchiko.jpg

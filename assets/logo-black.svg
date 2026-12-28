@@ -1,5 +1,5 @@
 <svg width="154" height="99" viewBox="0 0 154 99" fill="none" xmlns="http://www.w3.org/2000/svg">
-<style>.e{transform-box:fill-box;transform-origin:50% 50%;animation:t 9s infinite}@keyframes t{0%,90%,91.6%,93.4%,100%{transform:none}90.7%{transform:scaleY(.8)}92.4%{transform:scaleY(.72)}}@media(prefers-reduced-motion:reduce){.e{animation:none}}</style>
+<style>.look{animation:look 8s infinite}@keyframes look{0%,7%{transform:none;animation-timing-function:cubic-bezier(.6,0,.2,1)}10%,22%{transform:translateX(-5.76px);animation-timing-function:cubic-bezier(.6,0,.2,1)}25%,37%{transform:none;animation-timing-function:cubic-bezier(.6,0,.2,1)}40%,50%{transform:translateX(-5.76px);animation-timing-function:cubic-bezier(.6,0,.2,1)}53%,100%{transform:none}}@media(prefers-reduced-motion:reduce){.look{animation:none}}</style>
 <g id="Logo">
 <g id="Logo=Black">
 <g id="Group 35114">
@@ -32,17 +32,17 @@
 <ellipse cx="55.0716" cy="38.5022" rx="9.392" ry="20.347" fill="white"/>
 <ellipse cx="55.0716" cy="38.5022" rx="8.5860" ry="19.5413" stroke-width="3.6121" stroke="black"/>
 </g>
-<g id="Ellipse 237_3">
+<g id="Ellipse 237_3" class="look">
 <ellipse cx="57.9512" cy="38.5965" rx="7.51226" ry="15.4318" fill="black"/>
 <ellipse cx="57.9512" cy="38.5965" rx="5.7062" ry="13.6258" stroke-width="3.6121" stroke="black"/>
 </g>
 </g>
-<g id="Group 35100" class="e">
+<g id="Group 35100">
 <g id="Ellipse 236_4">
 <ellipse cx="78.2342" cy="38.5022" rx="9.392" ry="20.347" fill="white"/>
 <ellipse cx="78.2342" cy="38.5022" rx="8.5860" ry="19.5413" stroke-width="3.6121" stroke="black"/>
 </g>
-<g id="Ellipse 237_4">
+<g id="Ellipse 237_4" class="look">
 <ellipse cx="81.1143" cy="38.5965" rx="7.51226" ry="15.4318" fill="black"/>
 <ellipse cx="81.1143" cy="38.5965" rx="5.7062" ry="13.6258" stroke-width="3.6121" stroke="black"/>
 </g>

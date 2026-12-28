@@ -1,6 +1,6 @@
 // GET /api/import?url=... opens a recipe page and answers with the recipe alone. Runs as a Vercel function.
 const dns = require("node:dns").promises, net = require("node:net");
-const { recipeFromPage } = require("../importer.js");
+const { recipeFromPage, recipeFromText } = require("../importer.js");
 const MAX = 4e6, no = (status, why) => Object.assign(new Error(why), { status, why });
 
 const inside = (ip) => net.isIPv4(ip) ? /^(?:0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(?:1[6-9]|2\d|3[01])\.|^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^(?:22[4-9]|2[3-5]\d)\./.test(ip) : !/^[23]/.test(ip);
@@ -24,12 +24,18 @@ async function open(link) {
   }
   throw no(502, "missing");
 }
+// A video page says little by itself, but some cooks write the whole recipe under the video.
+const VIDEO = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|vimeo\.com|facebook\.com|fb\.watch)$/;
+function underVideo(html) {
+  const at = /"shortDescription":("(?:[^"\\]|\\.)*")/.exec(html); if (!at) return null; let text; try { text = JSON.parse(at[1]); } catch { return null; }
+  const r = recipeFromText(text), t = /<meta (?:name|property)="(?:og:)?title" content="([^"]*)"/.exec(html); return r && r.ingredients.length ? { ...r, title: t ? t[1].replace(/&amp;/g, "&").replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"') : r.title } : null;
+}
 module.exports = async (req, res) => {
   try {
-    const { html, url } = await open(String(new URL(req.url, "http://x").searchParams.get("url") || "")), recipe = recipeFromPage(html);
-    if (!recipe) throw no(422, "none");
+    const { html, url } = await open(String(new URL(req.url, "http://x").searchParams.get("url") || "")), film = VIDEO.test(new URL(url).hostname), recipe = film ? underVideo(html) : recipeFromPage(html);
+    if (!recipe) throw no(422, film ? "video" : "none");
     res.setHeader("cache-control", "private, max-age=3600");
     res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, link: url }));
   } catch (e) { res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused" })); }
 };
-module.exports.inside = inside;
+Object.assign(module.exports, { inside, underVideo });
