@@ -34,7 +34,7 @@ const store = {
   // Until there are real accounts, whoever signs up gets a cook book of their own in this browser, apart from the first one.
   key: (book = store.book) => (book ? `cookbook:${book}` : "cookbook"),
   saved(book) { if (book && store.made[book]) return store.made[book]; try { return JSON.parse(localStorage.getItem(store.key(book))); } catch { return null; } },
-  begin(book, name) { store.book = book; store.keep(); store.state = emptyState(); store.change((s) => setApp(setApp(setApp(setApp(s, "session", { in: false }), "account", { fresh: true }), "settings", { example: false }), "profile", name ? { name } : {})); },
+  begin(book, name) { store.book = book; store.keep(); store.state = emptyState(); store.change((s) => setApp(setApp(setApp(setApp(s, "session", { in: false }), "account", { fresh: true }), "settings", { example: false }), "profile", { me: anyFace(), ...(name ? { name } : {}) })); },
   keep() { try { localStorage.setItem("book", store.book); } catch {} },
   async open(book) { await store.chain; store.ready = false; store.book = book; store.keep(); store.state = emptyState(); await store.start(); },
   async start() {

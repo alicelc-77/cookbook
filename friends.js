@@ -2,8 +2,11 @@
 // fill "theirs" (person id to their recipes) once there are accounts. Until then there is one example friend, who is
 // never written to anyone's saved data and can be removed.
 const theirs = {};
+// Everybody has an avatar: their own, and until they have joined one that is always the same for them. A new account starts with any of them.
+const FACES = ["tall", "round", "side", "small"].flatMap((s) => ["purple", "violet", "orange", "lime", "green", "rose", "brown", "black"].map((c) => `${s}-${c}`)), anyFace = () => FACES[Math.floor(Math.random() * FACES.length)];
+const faceOf = (p) => (FACES.includes(p.face) || p.face === "rainbow" ? p.face : FACES[[...(p.mail || p.uid || p.name || "")].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % FACES.length]);
 const EXAMPLE = {
-  id: "example", name: "Camila", colour: "#ffbc93", example: true,
+  id: "example", name: "Camila", colour: "#ffbc93", face: "round-orange", example: true,
   recipes: [
     rec({ id: "rosbif", title: "Rosbif with mustard potatoes", main: "Beef", intro: "Pink in the middle, with potatoes roasted in the same tin.", serves: 6, prep: 20, cook: 50,
       tags: { occasion: ["Dinner with friends"], theme: ["Comfort"], diet: [], level: ["Medium"], dish: ["Main"] },
@@ -19,9 +22,11 @@ const EXAMPLE = {
       steps: ["Heat the oven to 200 °C. Toss the carrots with the oil, honey, cumin and salt.", "Roast for 35 minutes, turning once, until the edges are dark.", "Spread the yogurt on a plate, pile the carrots on top and finish with the pistachios."] }),
   ],
 };
-// Everybody you added, and the example until it is removed: [{ id, name, colour, example, recipes }].
-const friendsOf = (state) => [...Object.entries(peopleOf(state)).map(([id, p]) => ({ id, ...p, recipes: theirs[id] || [] })), ...(state.app.settings?.example === false ? [] : [EXAMPLE])];
-const friendRecipe = (state, id) => { const at = id.indexOf("."), f = friendsOf(state).find((x) => x.id === id.slice(0, at)), r = f?.recipes.find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; };
+// Everybody you added except who you live with, whose recipes are among your own, and the example until it is removed: [{ id, name, colour, example, recipes }].
+const friendsOf = (state) => [...Object.entries(peopleOf(state)).filter(([, p]) => !mateIn(p.uid)).map(([id, p]) => ({ id, ...p, recipes: theirs[id] || [] })), ...(state.app.settings?.example === false ? [] : [EXAMPLE])];
+const friendRecipe = (state, id) => { const at = id.indexOf("."), by = (f) => { const r = f?.recipes.find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; }; return by(friendsOf(state).find((x) => x.id === id.slice(0, at))) || by(visitors[id.slice(0, at)]); };
+// A recipe in a shared cook book that is neither mine nor from my home.
+const guestRecipe = (id) => { for (const f of Object.values(visitors)) { const r = f.recipes.find((x) => x.id === id); if (r) return { f, r }; } return null; };
 const findTheirs = (state, query, filters) => friendsOf(state).flatMap((f) => findRecipes(f.recipes, query, filters).map((r) => ({ f, r })));
 // A friend's recipe that was added is a recipe of your own from then on. "by" remembers whose it was.
 const myCopy = (state, f, r) => Object.keys(state.user).find((id) => { const u = state.user[id]; return u.made && !u.binned && u.by?.person === f.id && u.by.recipe === r.id; });

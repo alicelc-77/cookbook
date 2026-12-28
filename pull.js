@@ -46,12 +46,24 @@ const EYES = { // of each shape: the two eyes, the pupils in them, and the frame
   tall: [[54.4, 35.1], 48.4, 7.6, 16.7, 5.6, 8.6, 5.6, [14.79, 16.2, 64.43, 61.17]], small: [[54.5, 35.4], 40.8, 8.5, 7.1, 5, 4.2, 2.6, [14.79, 16.2, 64.43, 61.17]],
   round: [[67.5, 37.5], 47.2, 13.5, 13.5, 8.8, 8.8, 4.2, [22.97, 19, 59.03, 58]], side: [[58.9, 32.1], 40, 12.1, 6.3, 4.4, 4.1, 2, [19, 19, 63, 58]],
 };
-function figure(name) {
+function figure(name, aside = 0, below = 1) { // where they look: -1 to 1, to the right and down
+  if (name === "rainbow") return STAR(aside, below);
   const [shape, colour] = name.split("-"), [xs, y, rx, ry, px, py, down] = EYES[shape];
   const skin = shape === "tall" || shape === "small" ? "M40.64 20.35c3.2-4.2 9.52-4.2 12.72 0l14.18 18.61c.42.54.76 1.14 1.02 1.77l9.03 21.58c2.04 4.88-1.12 10.35-6.36 11.03l-23.21 2.97c-.68.09-1.36.09-2.04 0l-23.21-2.97c-5.24-.68-8.4-6.15-6.36-11.03l9.03-21.58c.26-.63.6-1.23 1.02-1.77Z" : "M25 48a28 28 0 1 1 56 0a28 28 0 1 1-56 0Z";
-  return `<path fill="${SKIN[colour]}" d="${skin}"/><g class="eyes" style="transform-origin:0 ${y}px">${xs.map((x) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff"/><ellipse cx="${x}" cy="${y + down}" rx="${px}" ry="${py}"/>`).join("")}</g>`;
+  return `<path fill="${SKIN[colour]}" d="${skin}"/><g class="eyes" style="transform-origin:0 ${y}px">${xs.map((x) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff"/><ellipse cx="${x + aside * (rx - px)}" cy="${y + below * down}" rx="${px}" ry="${py}"/>`).join("")}</g>`;
 }
-const lookingDown = (name) => `<svg viewBox="${EYES[name.split("-")[0]][7].join(" ")}">${figure(name)}</svg>`;
+const STAR = (aside, below) => `<defs><linearGradient id="rain" x1="45" y1="7" x2="60" y2="78" gradientUnits="userSpaceOnUse"><stop offset=".04" stop-color="#762D00"/><stop offset=".27" stop-color="#FF6200"/><stop offset=".43" stop-color="#BBFF00"/><stop offset=".57" stop-color="#589924"/><stop offset=".77" stop-color="#5C2FCD"/><stop offset=".9" stop-color="#835462"/></linearGradient></defs><g transform="translate(5.5 5.6) scale(.92)"><path fill="url(#rain)" d="M34.08 14.75c5.43-7.34 16.41-7.34 21.84 0l3.04 4.09a14 14 0 0 0 6.6 4.8l4.84 1.62c8.65 2.9 12.05 13.34 6.75 20.78l-2.96 4.15a14 14 0 0 0-2.52 7.77l-.05 5.1c-.08 9.13-8.97 15.58-17.68 12.84l-4.86-1.54a14 14 0 0 0-8.16 0l-4.86 1.54c-8.71 2.74-17.6-3.71-17.68-12.84l-.05-5.1a14 14 0 0 0-2.52-7.77l-2.96-4.15c-5.3-7.44-1.9-17.88 6.75-20.78l4.84-1.62a14 14 0 0 0 6.6-4.8Z"/>${[36, 54].map((x) => `<ellipse cx="${x}" cy="42" rx="7.3" ry="15.9" fill="#fff"/><ellipse cx="${x + aside * 2.1}" cy="${42 + below * 4}" rx="5.2" ry="11.3"/>`).join("")}</g>`;
+// Two of them at one stove: they look at each other and give a high five. On black, so the black one is a little lighter here.
+const highFive = (a, b) => {
+  const one = (name, side) => {
+    const mid = { tall: 47, small: 47, round: 53, side: 53, rainbow: 47 }[name.split("-")[0]], skin = name === "rainbow" ? "#7D58D9" : onBlack(SKIN[name.split("-")[1]]);
+    return `<g transform="${side ? "translate(400 0) scale(-1 1)" : ""}"><g class="who1"><g class="arm"><path d="M128 176C158 164 176 132 184 92" fill="none" stroke="${skin}" stroke-width="21" stroke-linecap="round"/><g fill="none" stroke="${skin}" stroke-linecap="round" transform="translate(185 78) rotate(6)"><path stroke-width="25" d="M0 1V-5"/><path stroke-width="8.5" d="M-8-12L-12-29M-1-14L-1-35M7-12L9-31"/><path stroke-width="8.5" d="M-8 2L-22-8"/></g></g><g transform="translate(96 ${name === "rainbow" ? 74 : 76}) rotate(5) scale(2.15) translate(${-mid} -16)">${onBlack(figure(name, .95, -.2))}</g></g></g>`;
+  };
+  return `<svg class="five" viewBox="0 0 400 200" aria-hidden="true">${one(b, 1)}${one(a, 0)}<g class="spark" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M200 27V9M172 32L161 17M228 32L239 17"/></g></svg>`;
+};
+const frameOf = (name) => (name === "rainbow" ? [14.79, 9, 64.43, 68] : EYES[name.split("-")[0]][7]);
+const looking = (name, aside, below) => `<svg viewBox="${frameOf(name).join(" ")}">${figure(name, aside, below)}</svg>`, lookingDown = (name) => looking(name, 0, 1);
+const onBlack = (svg) => svg.replaceAll(SKIN.black, "#4B3B41");
 
 // What happens above the page while it is pulled down. The characters drip from the top edge like thick paint: they hang on a
 // neck that gets thinner, snap off when the pull has caught, and drop onto the page. Everything is on springs, so it keeps

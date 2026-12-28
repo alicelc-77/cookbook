@@ -11,9 +11,10 @@ In Vercel, import this repository, keep the settings as they are, and deploy. Ev
 - `vendor/ocr` reads recipes from pictures on the visitor's own device (Tesseract.js, Apache 2.0).
 - `vercel.json` holds the time limit of the function and the caching and security headers.
 
-## Not built yet
+## Accounts, friends and homes
 
-Recipes, notes and plans are saved in the visitor's browser (`store.js`). Accounts, an online database and friends come next.
+Everyone has an account in a free Supabase project (`cloud.js`, `supabase/schema.sql`). Friends see each other's recipes. People who cook together
+share a home: one set of recipes and cook books, one week and one shopping list (`home.js`).
 
 ## Recipes from a video, and translation
 
