@@ -229,6 +229,14 @@ function notesOf(r, u = {}) {
   const all = [...old, ...(u.notes || (r.notes || []).map((text, i) => ({ id: `first${i}`, text, step: suggestStep(r, text), at: null, by: "me" })))];
   return all.map((x) => (x.step >= r.steps.length ? { ...x, step: null } : x)); // its step may have been removed
 }
+// A list becomes one note for each bullet. A line without a bullet belongs to the one above it.
+const BULLET = /^\s*(?:(?:[-*•]\s*)?(?:\[[ xX]?\]|[☐☑✓✔])\s*|[•◦▪▫‣⁃●○∙·*–—-]\s+|[•◦▪‣●○](?=\S))/, NUMBER = /^\s*\d{1,2}[.)]\s+/;
+function notesIn(text) {
+  const rows = text.split(/\r?\n/).filter((l) => l.trim()), mark = rows.some((l) => BULLET.test(l)) ? BULLET : rows.filter((l) => NUMBER.test(l)).length > 1 ? NUMBER : null; if (!mark) return text.trim() ? [text.trim()] : [];
+  const out = []; let open = false;
+  for (const l of rows) { const hit = mark.test(l), t = l.replace(mark, "").trim(); if (hit) { open = true; if (t) out.push(t); else out.push(""); } else if (open) out[out.length - 1] = `${out[out.length - 1]}\n${t}`.trim(); else out.push(t); }
+  return out.filter(Boolean);
+}
 const setNotes = (state, r, fn) => setUser(state, r.id, { notes: fn(notesOf(r, state.user[r.id])), note: "" });
 
 const DEFAULT_BOOKS = {
@@ -275,4 +283,4 @@ function addUp(recipes) {
   return Object.fromEntries(NUTRIENTS.filter((k) => recipes.length && recipes.every((r) => r.nutrition?.[k] != null)).map((k) => [k, recipes.reduce((n, r) => n + r.nutrition[k], 0)]));
 }
 
-if (typeof module !== "undefined") module.exports = { plain, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup };
+if (typeof module !== "undefined") module.exports = { plain, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesIn, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup };

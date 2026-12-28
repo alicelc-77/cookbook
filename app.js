@@ -184,7 +184,7 @@ const exampleLine = (f) => `<p class="exline">${esc(f.name)} is an example, to s
 const writer = (x) => whose(x.by === "me" ? null : x.by);
 const pin = (x) => `<div class="pin">${writer(x).img}<span><span class="nt">${esc(x.text)}</span></span></div>`;
 // Where a note shows: the whole recipe or one of its steps. A line that says it, and a list with the steps to pick from.
-const atText = (v) => (v === "" ? "On the whole recipe" : `On step ${+v + 1}`);
+const atText = (v) => (v === "each" ? "Each on its own step" : v === "" ? "On the whole recipe" : `On step ${+v + 1}`);
 const where = (r, id, step) => { const now = String(step ?? ""), say = atText(now);
   return `<div class="at" id="${id}" data-v="${now}"><button type="button" class="atb" data-act="atopen" aria-haspopup="listbox" aria-expanded="false" aria-label="Where the note shows: ${say}"><span>${say}</span>${icon("next")}</button><div class="atm" popover role="listbox" aria-label="Where the note shows">${[["", icon("book"), "The whole recipe"], ...r.steps.map((t, i) => [i, i + 1, esc(t)])].map(([v, n, l]) => `<button type="button" role="option" data-act="at" data-v="${v}" aria-selected="${String(v) === now}"><b>${n}</b><span>${l}</span>${icon("check")}</button>`).join("")}</div></div>`; };
 function setAt(box, v) {
@@ -410,7 +410,7 @@ const pages = {
       ${empty(r) ? ((w) => `<section class="todo ${w[3] ? "busy" : ""}" ${w[3] ? 'aria-live="polite"' : ""}>${face()}<div><h2>${w[0]}</h2><p>${w[1]}</p>${w[2]}</div></section>`)(waiting(r)) : `<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${id}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${id}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(asCooked(r), n).map((i) => `<li class="${i.was != null || i.added || i.light ? "chg" : ""} ${L.cls}">${ingLine(L.ing(i))}${i.instead ? ` <s>${esc(i.instead)}</s>` : i.was != null ? ` <s>${shownAmount(i.was, i.unit, r, n)}</s>` : i.added ? " <em>Added</em>" : ""}</li>`).join("")}</ul></section>
       <section><h2>${esc(L.t("Directions"))}</h2>${((on) => on.length ? `<div class="lighthow"><h3>With your changes</h3><ul>${on.map((w) => `<li><b>${esc(cap(w.title))}.</b> ${esc(w.how)}</li>`).join("")}</ul></div>` : "")(tipsOf(r))}<ol class="steps">${r.steps.map((s, i) => `<li id="step-${i + 1}" class="${L.cls}"><b>${i + 1}</b><div>${esc(L.t(s))}${notes.filter((x) => x.step === i).map((x) => pin({ ...x, text: L.t(x.text) })).join("")}<div><button class="addnote" data-act="note" data-id="${id}" data-step="${i}" aria-label="Add a note to step ${i + 1}">${icon("plus")}Note</button></div></div></li>`).join("")}</ol>${r.link || r.from ? `<p class="short">${r.got || r.made ? `From ${r.from || site(r)}` : r.changed ? `Changed by you. Original from ${r.from || site(r)}` : r.from ? `From ${r.from}` : `This is a short version of the recipe on ${site(r)}`}.${fetching.id === id ? " The full recipe is on its way." : ""}</p>` : ""}</section></div>`}
       <section class="notes"><h2>Notes</h2>${notes.length ? `<ul class="talk">${notes.map((x) => `<li><a href="${writer(x).href}" aria-label="${esc(writer(x).name)}">${writer(x).img}</a><div><small><a href="${writer(x).href}"><b>${esc(writer(x).name)}</b></a>${x.at ? ` · ${new Date(x.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""} · ${x.step == null ? "Whole recipe" : `<a href="#recipe-${id}" data-act="tostep" data-step="${+x.step + 1}">Step ${+x.step + 1}</a>`}</small><p>${esc(x.text)}</p></div>${x.by && x.by !== "me" ? "" : `<button class="round clear" data-act="note" data-id="${id}" data-note="${esc(x.id)}" aria-label="Edit note">${icon("edit")}</button>`}</li>`).join("")}</ul>` : ""}
-      <form class="write" data-id="${id}">${face()}<div><textarea id="note" data-id="${id}" aria-label="Write a note" placeholder="What would you change next time?">${esc(draft.get(id).text)}</textarea><div class="wrow">${empty(r) ? '<div hidden id="where" data-v=""></div>' : where(r, "where", draft.get(id).step)}<button class="btn">Add note</button></div></div></form></section></article>`;
+      <form class="write" data-id="${id}">${face()}<div><textarea id="note" data-id="${id}" aria-label="Write a note" placeholder="What would you change next time?">${esc(draft.get(id).text)}</textarea><div class="wrow">${empty(r) ? '<div hidden id="where" data-v=""></div>' : where(r, "where", draft.get(id).step)}<button class="btn">${noteWord(draft.get(id).text)}</button></div></div></form></section></article>`;
   },
   edit(id) {
     const r = recipe(id), f = view.typed?.[id] || formOf(r);
@@ -602,7 +602,7 @@ async function fillIn() {
   if (!got) { fetching.off = true; return render(); } // no server here, or no connection: it tries again at the next visit
   if (now && now.link === link && wants(now)) {
     if (res.ok && !got.error) { saveRecipe(now, { ...got, ingredients: got.ingredients.map(String), steps: got.steps.map(String) }, link); if (asked) toast(`${recipe(id).title} is ready`); }
-    else store.change((s) => setUser(s, id, { miss: { at: Date.now(), why: got.error || "refused" } }));
+    else { keepPhoto(id, got.image); store.change((s) => setUser(s, id, { miss: { at: Date.now(), why: got.error || "refused" } })); }
   }
   setTimeout(fillIn, 400);
 }
@@ -643,15 +643,29 @@ function takeText(text, id) { // a link is followed, anything else is searched f
   text = text.trim(); if (!text) return; const old = recipe(id); if (!/\s/.test(text) && goodLink(text)) return followLink(text, old);
   const got = recipeFromText(text); if (got) return keepText(got, old); pasteDialog(old, old?.link || "", "No ingredients were found in this text. Put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = text;
 }
-function keepText(got, old, link = old?.link || "") { const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`); }
+function keepText(got, old, link = old?.link || "", more) { // a new recipe that is there already is only added when somebody says so
+  const add = () => { const id = saveRecipe(old, got, link); if (more) store.change((s) => setUser(s, id, more)); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`); };
+  const twin = !old && twinOf(got, link); if (twin) twinDialog(twin, add); else add();
+}
+// The same link, the same name or the same ingredients.
+const bare = (t) => plain(t || "").replace(/[^\p{L}\p{N}]+/gu, " ").trim(), stuff = (r) => (r.ingredients.length < 3 ? "" : r.ingredients.map((i) => bare(i.name)).sort().join("|"));
+function twinOf(got, link = "") {
+  const x = edited(rec({ id: "new", title: got.title || "", source: "website", tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } }), { ingredients: got.ingredients.map((i) => i.name ? i.name : i).join("\n") }, FOODS), name = bare(got.title), all = stuff(x), there = RECIPES.filter((r) => !empty(r)), by = (why, f) => { const r = there.find(f); return r && { r, why }; };
+  return (link && by("link", (r) => r.link && page(r.link) === page(link))) || (name && name !== "untitled" && by("name", (r) => bare(r.title) === name)) || (all && by("stuff", (r) => stuff(r) === all)) || null;
+}
+let anyway = null;
+function twinDialog({ r, why }, add, news = "") {
+  anyway = add; const own = r.of ? `Added by ${esc(whose(r.of).name)}` : "In your recipes";
+  dialog("You already have this recipe", `<p>${{ link: "It has the same link as this one.", name: "It has the same name as this one.", stuff: "It has the same ingredients as this one." }[why]}${news ? ` ${news}` : ""}</p><div class="pick twin"><a class="mini" href="#recipe-${esc(r.id)}" data-act="totwin">${pic(r)}<span>${esc(r.title)}<small>${own}</small></span>${icon("right")}</a></div><div class="again2"><button class="btn" data-act="close">Skip</button><button class="btn light" data-act="anyway">${icon("plus")}Add anyway</button></div>`);
+  $("#dlg .again2 .btn").focus();
+}
 async function fromFilm(file, id) {
   if (!file || photoStop) return; const old = recipe(id), stop = (photoStop = new AbortController());
   dialog("Watching your video", `<div class="reading"><div class="shots film" data-n="1"><span>${icon("film")}</span><i></i></div><p role="status">Looking at the pictures and listening to the cook.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
   const say = (k, still) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; if (still && $(".film span")) $(".film span").innerHTML = `<img src="${still}" alt="">`; };
   try {
     const got = await askServer("video", await watchFilm(file, stop.signal, (k, still) => say(k * .7, still)), stop.signal); say(1); if (stop.signal.aborted) return;
-    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: true, unsure: got.unsure }));
-    photoStop = null; $("#dlg").close(); go(`#recipe-${to}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
+    photoStop = null; keepText(got, old, old?.link || "", { photo: true, film: true, unsure: got.unsure });
   } catch (e) { if (!stop.signal.aborted) { photoStop = null; importDialog(old); $("#photooops").textContent = serverWhy(e); } }
   finally { if (photoStop === stop) photoStop = null; }
 }
@@ -663,8 +677,7 @@ async function fromPhotos(files, id) {
   for (const i of document.querySelectorAll(".shots img")) i.onerror = () => { i.parentNode.innerHTML = icon("camera"); };
   try {
     const got = await readPhotos(files, stop.signal, (k) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; }); if (stop.signal.aborted) return;
-    const to = saveRecipe(old, got, old?.link || ""); store.change((s) => setUser(s, to, { photo: true, film: false, unsure: got.unsure }));
-    photoStop = null; $("#dlg").close(); go(`#recipe-${to}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`);
+    photoStop = null; keepText(got, old, old?.link || "", { photo: true, film: false, unsure: got.unsure });
   } catch (e) { if (!stop.signal.aborted) { photoStop = null; if (e?.code === "text") { pasteDialog(old, old?.link || "", "This is the text in your picture. Keep the ingredients and the steps, and put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = e.text; } else { importDialog(old); $("#photooops").textContent = photoWhy(e); } } }
   finally { urls.forEach((u) => URL.revokeObjectURL(u)); if (photoStop === stop) photoStop = null; }
 }
@@ -689,18 +702,29 @@ function importRecipe(f) {
   }
   const link = $("#from").value.trim(); if (!goodLink(link)) return oops(WHY.link); followLink(link, old);
 }
+// The same page can be linked with or without www, a slash at the end and the tail that newsletters add.
+const page = (l) => { try { const u = new URL(l); for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|igsh?|si$)/.test(k)) u.searchParams.delete(k); return (u.hostname.replace(/^(www|m)\./, "") + u.pathname.replace(/\/+$/, "") + u.search).toLowerCase(); } catch { return l; } };
+const askPage = async (link, signal) => { const res = await fetch(`/api/import?url=${encodeURIComponent(link)}`, { signal }), got = await res.json(); return { got, why: got.error || (res.ok ? "" : "refused") }; };
+function keepPhoto(id, url) { const r = recipe(id); if (!r || r.of || r.image || !/^https:\/\/[^\s"'<>()\\]+$/.test(url || "")) return false; store.change((s) => setUser(s, id, { image: url })); return true; } // never over a photo that is there
+async function photoFrom(id, link) { // a recipe that has its text already takes only the photo from its link
+  if (window.claude?.use) return; try { const { got } = await askPage(link); if (recipe(id)?.link === link && keepPhoto(id, got.image)) toast("Photo added"); } catch {}
+}
 // A link becomes a recipe only when something was read from it. When nothing came, a window says why, and nothing is added.
-async function followLink(link, old) {
-  const same = RECIPES.find((x) => x.link === link && x.id !== old?.id); if (same && !empty(same)) { $("#dlg").close(); go(`#recipe-${same.id}`); return toast("You already have this recipe"); }
-  old ??= same; const stop = (photoStop = new AbortController());
-  dialog("Getting the recipe", `<div class="busy2"><img src="${faceSrc()}" alt=""><p role="status">Reading ${esc(new URL(link).hostname.replace(/^www\./, ""))}</p><button class="btn light" data-act="close">Cancel</button></div>`);
+async function followLink(link, old, sure) {
+  const same = RECIPES.find((x) => x.link && page(x.link) === page(link) && x.id !== old?.id), only = !sure && same && !empty(same);
+  if (only && (same.image || same.of || window.claude?.use)) return twinDialog({ r: same, why: "link" }, () => void followLink(link, old, true));
+  if (same && empty(same)) old ??= same; const stop = (photoStop = new AbortController());
+  dialog(only ? "Getting the photo" : "Getting the recipe", `<div class="busy2"><img src="${faceSrc()}" alt=""><p role="status">Reading ${esc(new URL(link).hostname.replace(/^www\./, ""))}</p><button class="btn light" data-act="close">Cancel</button></div>`);
   const long = setTimeout(() => { const t = $("#dlg .busy2 p"); if (t && !stop.signal.aborted) t.textContent = "This page is slow. Still reading."; }, 5000);
   let got = null, why = window.claude?.use ? "preview" : "";
-  if (!why) try { const res = await fetch(`/api/import?url=${encodeURIComponent(link)}`, { signal: stop.signal }); got = await res.json(); why = got.error || (res.ok ? "" : "refused"); } catch { why = "offline"; }
+  if (!why) try { ({ got, why } = await askPage(link, stop.signal)); } catch { why = "offline"; }
   clearTimeout(long); if (stop.signal.aborted) return; photoStop = null;
+  if (only) return twinDialog({ r: same, why: "link" }, () => void followLink(link, old, true), keepPhoto(same.id, got?.image) ? "It had no photo, so the one from the page is on it now." : "It has no photo, and none came with the link.");
+  if (old) keepPhoto(old.id, got?.image);
   if (!why && !(got?.ingredients?.length || got?.steps?.length)) why = "none";
   if (why) return failDialog(link, old, why);
-  keepText({ ...got, title: got.title || nameOf(link), ingredients: (got.ingredients || []).map(String), steps: (got.steps || []).map(String) }, old, link);
+  got = { ...got, title: got.title || nameOf(link), ingredients: (got.ingredients || []).map(String), steps: (got.steps || []).map(String) };
+  if (!sure) return keepText(got, old, link); const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title} added`);
 }
 function failDialog(link, old, why) {
   const id = old ? old.id : "", again = ["refused", "offline", "missing", "slow"].includes(why), at = `data-id="${id}" data-link="${esc(link)}"`, b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" ${at}>${ic ? icon(ic) : ""}${label}</button>`;
@@ -795,8 +819,9 @@ function noteDialog(r, note, step) {
   $("#note2").focus();
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const addNote = (r, text, step) => { store.change((s) => setNotes(s, r, (ns) => [...ns, { id: newId(), text, step, at: new Date().toISOString(), by: "me" }])); toast(step == null ? "Note added to the recipe" : `Note added to step ${step + 1}`); };
-const stepOf = (sel) => { const v = $(sel).dataset.v; return v === "" ? null : +v; };
+const noteWord = (text) => { const n = notesIn(text).length; return n > 1 ? `Add ${n} notes` : "Add note"; };
+const addNote = (r, text, step) => { const all = notesIn(text), at = new Date().toISOString(); if (!all.length) return; store.change((s) => setNotes(s, r, (ns) => [...ns, ...all.map((t) => ({ id: newId(), text: t, step: step === "each" ? suggestStep(r, t) : step, at, by: "me" }))])); toast(all.length > 1 ? `${all.length} notes added` : step == null ? "Note added to the recipe" : `Note added to step ${step + 1}`); };
+const stepOf = (sel) => { const v = $(sel).dataset.v; return v === "" ? null : v === "each" ? v : +v; };
 function saveDialog(id) {
   const row = (attrs, rs, name, has) => `<button class="mini" ${attrs} data-id="${id}" aria-pressed="${has}">${cover(rs)}<span>${name}</span>${icon(has ? "check" : "plus")}</button>`;
   dialog(`Save ${esc(recipe(id).title)}`, `<div class="pick">${row('data-act="fav"', favourites(), "Favourite recipes", !!store.state.user[id]?.fav)}${openBooks().map(([k, b]) => row(`data-act="inbook" data-book="${esc(k)}" data-from="recipe"`, recipesIn(b), esc(b.name), b.recipes.includes(id))).join("")}<button class="mini wide" data-act="newbook" data-id="${id}"><span>New cook book</span>${icon("plus")}</button></div>`);
@@ -1005,7 +1030,7 @@ const acts = {
     const m = b.nextElementSibling; if (!m.showPopover) return; if (m.matches(":popover-open")) return m.hidePopover(); m.showPopover();
     const k = m.currentCSSZoom || 1, // the page is a little smaller on some screens
       at = b.getBoundingClientRect(), high = m.offsetHeight * k, wide = m.offsetWidth * k, below = innerHeight - at.bottom - 16 >= high || at.top - 16 < high; m.style.left = `${Math.max(12, Math.min(at.left, document.documentElement.clientWidth - wide - 12)) / k}px`;
-    m.style.top = `${(below ? Math.min(at.bottom + 8, innerHeight - high - 8) : at.top - high - 8) / k}px`; m.style.setProperty("--y", below ? "0" : "100%"); m.classList.add("in"); $("[aria-selected=true]", m).focus();
+    m.style.top = `${(below ? Math.min(at.bottom + 8, innerHeight - high - 8) : at.top - high - 8) / k}px`; m.style.setProperty("--y", below ? "0" : "100%"); m.classList.add("in"); ($("[aria-selected=true]", m) || $("[role=option]", m)).focus();
   },
   at(d, b) { const box = b.closest(".at"); setAt(box, d.v); b.closest(".atm").hidePopover?.(); $(".atb", box).focus({ preventScroll: true }); if (box.id === "where") draft.set($("#note").dataset.id, { text: $("#note").value, step: stepOf("#where"), chosen: true }); },
   share: (d) => shareDialog(d.id),
@@ -1094,6 +1119,8 @@ const acts = {
   setting(d) { store.change((s) => setApp(s, "settings", { [d.k]: d.v })); $(`.set [data-k="${d.k}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); if (d.k === "home") kept("home", d.v); },
   fold: () => toFold("instant"),
   add(d) { if (!d.id && $(".firsts") && !$("#dlg").open) { scrollTo({ top: 0, behavior: "smooth" }); return $("#from").focus({ preventScroll: true }); } importDialog(d.id && recipe(d.id)); },
+  anyway() { const add = anyway; anyway = null; add?.(); },
+  totwin(d, el) { $("#dlg").close(); go(el.getAttribute("href")); },
   relink: (d) => void followLink(d.link, recipe(d.id)),
   refetch(d) { fetching.asked.add(d.id); fetching.off = !!window.claude?.use; store.change((s) => setUser(s, d.id, { miss: null })); fillIn(); },
   paste(d) { pasteDialog(d.id && recipe(d.id), d.link || $("#from")?.value.trim() || recipe(d.id)?.link || ""); },
@@ -1106,6 +1133,7 @@ const acts = {
   sure(d) { store.change((s) => setUser(s, d.id, { unsure: [] })); toast("Good to go"); },
   keep(d) {
     const x = friendRecipe(store.state, d.id), had = myCopy(store.state, x.f, x.r); if (had) return go(`#recipe-${had}`);
+    const twin = !d.sure && twinOf(x.r, x.r.link); if (twin) return twinDialog(twin, () => { $("#dlg").close(); acts.keep({ id: d.id, sure: true }); });
     const find = () => $(`[data-act="keep"][data-id="${CSS.escape(d.id)}"]`), top = find().getBoundingClientRect().top;
     store.change((s) => setUser(s, `r${newId()}`, copyOf(x.f, x.r, new Date().toISOString())));
     const b = find(); if (b) scrollBy({ top: b.getBoundingClientRect().top - top, behavior: "instant" }); // your copy appears above, the card stays under the finger b?.classList.add("pop"); b?.focus({ preventScroll: true }); toast("Added to your recipes");
@@ -1306,7 +1334,7 @@ document.addEventListener("submit", (e) => {
     if (!form.title.trim()) return f.elements.title.focus();
     if (link && !goodLink(link)) return toast("The link should start with https://");
     delete view.typed?.[r.id]; delete view.serves[r.id]; $("#main").innerHTML = "";
-    store.change((s) => setUser(s, r.id, { edit: changesOf(r.base, form), unsure: [] })); go(`#recipe-${r.id}`); toast("Recipe saved");
+    store.change((s) => setUser(s, r.id, { edit: changesOf(r.base, form), unsure: [] })); go(`#recipe-${r.id}`); toast("Recipe saved"); { const now = recipe(r.id); if (link && now?.link && !now.image && !wants(now)) void photoFrom(r.id, now.link); }
   } else if (f.matches(".tagf")) {
     const text = $("#newtag").value.trim(); if (!text) return $("#newtag").focus();
     const known = sameTag(text), [g, t] = known || [guessGroup(text), cap(text)]; if (!known) saveTag("", t, g, ""); // one that exists already is switched on instead of made twice
@@ -1317,12 +1345,12 @@ document.addEventListener("submit", (e) => {
     if (twin && twin[1] !== k.t) { f.querySelector(".oops").textContent = `You already have ${twin[1]}, in ${GROUPS[twin[0]]}.`; return $("#tagname").focus(); }
     saveTag(k.t, t, k.g, k.colour); render(); tagDialog(k.id, true); toast(k.t ? `${t} saved` : `${t} created in ${GROUPS[k.g]}`);
   } else if (f.matches(".write")) {
-    const text = $("#note").value.trim(); if (!text) return $("#note").focus();
+    const text = $("#note").value.trim(); if (!notesIn(text).length) return $("#note").focus();
     const step = stepOf("#where"); draft.set(r.id); $("#note").blur(); addNote(r, text, step);
   } else if (f.matches(".notef")) {
-    const text = $("#note2").value.trim(), step = stepOf("#where2"), id = f.dataset.note; if (!text) return $("#note2").focus();
-    $("#dlg").close();
-    if (id) store.change((s) => setNotes(s, r, (ns) => ns.map((x) => (x.id === id ? { ...x, text, step } : x)))); else addNote(r, text, step);
+    const text = $("#note2").value.trim(), step = stepOf("#where2"), id = f.dataset.note; if (!notesIn(text).length) return $("#note2").focus();
+    $("#dlg").close(); const [first, ...more] = notesIn(text);
+    if (id) store.change((s) => setNotes(s, r, (ns) => ns.flatMap((x) => (x.id === id ? [{ ...x, text: first, step }, ...more.map((t) => ({ ...x, id: newId(), text: t, step }))] : [x])))); else addNote(r, text, step);
   } else {
     const name = $("#bookname").value.trim(); if (!name) return $("#bookname").focus();
     const id = f.dataset.book || `b${newId()}`;
@@ -1368,9 +1396,10 @@ const flush = () => { clearTimeout(nameTimer); nameSave?.(); nameSave = null; };
 document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.id === "note") { // suggest the step while typing, until one is picked by hand
-    const id = el.dataset.id, d = draft.get(id), step = d.chosen ? d.step : suggestStep(recipe(id), el.value);
-    draft.set(id, { ...d, text: el.value, step }); setAt($("#where"), String(step ?? ""));
+    const id = el.dataset.id, d = draft.get(id), step = d.chosen ? d.step : notesIn(el.value).length > 1 ? "each" : suggestStep(recipe(id), el.value);
+    draft.set(id, { ...d, text: el.value, step }); setAt($("#where"), String(step ?? "")); $(".write .btn").textContent = noteWord(el.value);
   }
+  if (el.id === "note2" && !el.form.dataset.note) $(".btn", el.form).textContent = noteWord(el.value);
   if (el.id === "newtag") siftTags();
   if (el.id === "tagname") { view.tag.name = el.value; $(".seen .tag").textContent = el.value.trim() ? cap(el.value.trim()) : "New tag"; }
   if (el.id === "city") offerPlaces();
@@ -1441,6 +1470,13 @@ const dashOf = (w) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns=
 const fit = () => { const w = innerWidth > 760 ? document.documentElement.clientWidth / 1728 : 1; for (const [k, min] of [["--z", .7], ["--zm", .86]]) document.documentElement.style.setProperty(k, Math.min(1, Math.max(min, w))); const w2 = +(1.5 / Math.min(1, Math.max(.86, w))).toFixed(3), st = $("#main").style; st.setProperty("--k", w2 / 1.5); st.setProperty("--dash", dashOf(w2)); }; // only main is scaled this way
 fit(); addEventListener("resize", fit);
 matchMedia("(max-width:760px)").addEventListener("change", () => { if (route()[0] === "recipes") render(); });
+// Bullets copied from a page often arrive without their dots, so they get them back.
+document.addEventListener("paste", (e) => {
+  const el = e.target, d = e.clipboardData, text = d?.getData("text/plain") || ""; if (!["note", "note2"].includes(el.id) || notesIn(text).length > 1) return;
+  const page = new DOMParser().parseFromString(d?.getData("text/html") || "", "text/html"), own = (li) => { const c = li.cloneNode(true); c.querySelectorAll("ul, ol").forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); }, items = [...page.querySelectorAll("li")].map(own).filter(Boolean);
+  const bare = plain(text).replace(/\s+/g, ""), all = plain(items.join("")).replace(/\s+/g, ""); if (items.length < 2 || bare !== all) return; // only when the list is all there is
+  e.preventDefault(); const before = el.value.slice(0, el.selectionStart); el.setRangeText(`${before && !before.endsWith("\n") ? "\n" : ""}${items.map((t) => `• ${t}`).join("\n")}`, el.selectionStart, el.selectionEnd, "end"); el.dispatchEvent(new Event("input", { bubbles: true }));
+});
 // What is pasted starts by itself: a link, a picture, a video or a text. A typed link starts with Enter.
 document.addEventListener("paste", (e) => {
   const box = anyBox(), d = e.clipboardData, text = d?.getData("text/plain").trim() || "", from = e.target.id === "from"; if (!box || (!from && e.target.closest?.("input, textarea"))) return;

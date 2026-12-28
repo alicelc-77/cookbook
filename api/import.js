@@ -33,12 +33,22 @@ function underVideo(html) {
   const at = /"shortDescription":("(?:[^"\\]|\\.)*")/.exec(html); if (!at) return null; let text; try { text = JSON.parse(at[1]); } catch { return null; }
   const r = recipeFromText(text), t = /<meta (?:name|property)="(?:og:)?title" content="([^"]*)"/.exec(html); return r && r.ingredients.length ? { ...r, title: t ? t[1].replace(/&amp;/g, "&").replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"') : r.title } : null;
 }
+// The picture a page shows when its link is shared. It stands in when the recipe names none.
+function cover(html) {
+  for (const [tag] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/(?:property|name)\s*=\s*["']?(?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)["'\s/>]/i.test(tag)) continue;
+    const at = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag), url = (at?.[1] ?? at?.[2] ?? "").replace(/&amp;|&#0?38;/g, "&").trim().replace(/^\/\//, "https://");
+    if (/^https:\/\/[^\s"'<>()\\]+$/.test(url)) return url;
+  }
+  return null;
+}
 module.exports = async (req, res) => {
+  let image = null;
   try {
     const { html, url } = await open(String(new URL(req.url, "http://x").searchParams.get("url") || "")), film = VIDEO.test(new URL(url).hostname), recipe = film ? underVideo(html) : recipeFromPage(html);
-    if (!recipe) throw no(422, film ? "video" : "none");
+    image = recipe?.image || cover(html); if (!recipe) throw no(422, film ? "video" : "none");
     res.setHeader("cache-control", "private, max-age=3600");
-    res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, link: url }));
-  } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused" })); }
+    res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, image, link: url }));
+  } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused", ...(image ? { image } : {}) })); }
 };
-Object.assign(module.exports, { inside, underVideo });
+Object.assign(module.exports, { inside, underVideo, cover });
