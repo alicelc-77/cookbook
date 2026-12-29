@@ -163,7 +163,7 @@ function findRecipes(recipes, query = "", filters = {}, sort = "title", state = 
     const tags = recipeTags(r);
     const text = [r.title, r.intro, ...Object.values(tags).flat(), ...r.ingredients.map((i) => i.name)].join(" ");
     return finds(text, query) &&
-      Object.entries(filters).every(([g, vals]) => !vals.length || vals.some((v) => (tags[g] || []).includes(v)));
+      Object.entries(filters).every(([g, vals]) => !vals.length || (g === "who" ? !(r.of || r.by || r.theirs) : vals.some((v) => (tags[g] || []).includes(v))));
   });
   const by = typeof sort === "function" ? sort : {
     title: () => 0,
