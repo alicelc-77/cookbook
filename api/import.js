@@ -1,6 +1,6 @@
 // GET /api/import?url=... opens a recipe page and answers with the recipe alone. Runs as a Vercel function.
 const dns = require("node:dns").promises, net = require("node:net");
-const { recipeFromPage, recipeFromText } = require("../importer.js");
+const { recipesFromPage, recipeFromText, sourceOf, isReader } = require("../importer.js");
 const MAX = 4e6, no = (status, why) => Object.assign(new Error(why), { status, why });
 
 const inside = (ip) => net.isIPv4(ip) ? /^(?:0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(?:1[6-9]|2\d|3[01])\.|^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^(?:22[4-9]|2[3-5]\d)\./.test(ip) : !/^[23]/.test(ip);
@@ -45,10 +45,10 @@ function cover(html) {
 module.exports = async (req, res) => {
   let image = null;
   try {
-    const { html, url } = await open(String(new URL(req.url, "http://x").searchParams.get("url") || "")), film = VIDEO.test(new URL(url).hostname), recipe = film ? underVideo(html) : recipeFromPage(html);
-    image = recipe?.image || cover(html); if (!recipe) throw no(422, film ? "video" : "none");
+    const { html, url } = await open(sourceOf(new URL(req.url, "http://x").searchParams.get("url") || "")), film = VIDEO.test(new URL(url).hostname), all = film ? [underVideo(html)] : recipesFromPage(html), recipe = all[0];
+    image = recipe?.image || (isReader(url) ? null : cover(html)); if (!recipe) throw no(422, isReader(url) ? "reader" : film ? "video" : "none");
     res.setHeader("cache-control", "private, max-age=3600");
-    res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, image, link: url }));
+    res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, image, link: url, ...(all.length > 1 ? { all } : {}) }));
   } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused", ...(image ? { image } : {}) })); }
 };
 Object.assign(module.exports, { inside, underVideo, cover });

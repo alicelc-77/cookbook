@@ -17,21 +17,40 @@ function findNode(x, deep = 0) {
   for (const v of Array.isArray(x) ? x : Object.values(x)) { const hit = findNode(v, deep + 1); if (hit) return hit; }
   return null;
 }
+function findNodes(x, deep = 0, out = []) { // every recipe on the page, for the articles that hold a few
+  if (!x || typeof x !== "object" || deep > 8) return out;
+  if (isRecipe(x)) out.push(x); else for (const v of Array.isArray(x) ? x : Object.values(x)) findNodes(v, deep + 1, out);
+  return out;
+}
 const imageOf = (x) => { const i = list(x)[0], url = typeof i === "string" ? i : i?.url || i?.contentUrl; return /^https:\/\//.test(url || "") ? url : null; };
 
+// Just the Recipe shows somebody else's page, and its link carries the address of that page. The recipe is read there.
+const isReader = (link) => { try { return /^(?:www\.)?justtherecipe\.(?:com|app)$/.test(new URL(link).hostname); } catch { return false; } };
+function sourceOf(link) {
+  link = String(link).trim(); if (!isReader(link)) return link; const raw = /[?&]url=(.*)$/i.exec(link)?.[1]; if (!raw) return link;
+  let to = /^https?:\/\//i.test(raw) ? raw : new URL(link).searchParams.get("url") || ""; if (to && !/^https?:\/\//i.test(to)) to = `https://${to}`; // some copy it as it is, some encode it
+  try { return /\./.test(new URL(to).hostname) && !isReader(to) ? to : link; } catch { return link; }
+}
+const readLd = (raw) => { try { return JSON.parse(raw.replace(/^\s*<!--|-->\s*$/g, "").replace(/[\u0000-\u001f]+/g, " ")); } catch { return null; } };
+function fromNode(n) {
+  const prep = isoMins(n.prepTime), cook = isoMins(n.cookTime), total = isoMins(n.totalTime);
+  return { title: clean(n.name || n.headline), serves: firstNumber(n.recipeYield), prep, cook: cook ?? (total ? Math.max(total - (prep || 0), 0) || null : null), ingredients: list(n.recipeIngredient || n.ingredients).flatMap((i) => decode(typeof i === "string" ? i : i?.name).split("\n")).map(clean).filter(Boolean), steps: stepsOf(n.recipeInstructions), image: imageOf(n.image) };
+}
+function bodyText(html, marks) { // the words of the page, a line each. With marks, titles and pictures can be told apart from the rest
+  let body = html.replace(/<!--[\s\S]*?-->|<(script|style|nav|header|footer|aside|noscript|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/[\u0001\u0002]/g, " ");
+  if (marks) body = body.replace(/<h[1-6]\b[^>]*>/gi, "<br>\u0001 ").replace(/<img\b[^>]*?\ssrc=["'](https:\/\/[^\s"'<>()\\]+)["'][^>]*>/gi, "<br>\u0002 $1<br>");
+  return decode(body.replace(/<\/?(h\d|tr|ul|ol|section|article|dt|dd)\b[^>]*>/gi, "<br>").replace(/[\r\n]+/g, " ").replace(/<br>\s*\u0001 (?:\s|<(?!br|\/h)[^>]*>|<br>)*/gi, "<br>\u0001 "));
+}
 function recipeFromPage(html) {
   for (const [, raw] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    let data; try { data = JSON.parse(raw.replace(/^\s*<!--|-->\s*$/g, "").replace(/[\u0000-\u001f]+/g, " ")); } catch { continue; }
+    const data = readLd(raw);
     const n = findNode(data); if (!n) continue;
-    const prep = isoMins(n.prepTime), cook = isoMins(n.cookTime), total = isoMins(n.totalTime);
-    const r = { title: clean(n.name || n.headline), serves: firstNumber(n.recipeYield), prep, cook: cook ?? (total ? Math.max(total - (prep || 0), 0) || null : null), ingredients: list(n.recipeIngredient || n.ingredients).flatMap((i) => decode(typeof i === "string" ? i : i?.name).split("\n")).map(clean).filter(Boolean), steps: stepsOf(n.recipeInstructions), image: imageOf(n.image) };
-    if (r.ingredients.length || r.steps.length) return r;
+    const r = fromNode(n); if (r.ingredients.length || r.steps.length) return r;
   }
   const props = (name) => [...html.matchAll(new RegExp(`<(\\w+)[^>]*itemprop=["']${name}["'][^>]*>([\\s\\S]*?)</\\1>`, "gi"))].map((m) => m[2]);
   const ingredients = [...props("recipeIngredient"), ...props("ingredients")].map(clean).filter(Boolean), title = clean((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1]);
   if (ingredients.length) return { title, serves: firstNumber(props("recipeYield")), prep: null, cook: null, ingredients, steps: stepsOf(props("recipeInstructions")), image: null };
-  const body = html.replace(/<(script|style|nav|header|footer|aside|noscript|svg)\b[\s\S]*?<\/\1>/gi, " ").replace(/<\/?(h\d|tr|ul|ol|section|article|dt|dd)\b[^>]*>/gi, "<br>");
-  const r = recipeFromText(decode(body.replace(/[\r\n]+/g, " ")));
+  const r = recipeFromText(bodyText(html));
   return r && { ...r, title: title || r.title };
 }
 
@@ -43,14 +62,17 @@ const HEAD = {
 };
 const minutesIn = (s) => { const h = /(\d+(?:[.,]\d+)?)\s*(?:h\b|hrs?\b|hours?|horas?|heures?|stunden?)/i.exec(s), m = /(\d+)\s*(?:m\b|mins?\b|minutes?|minutos?|minuten)/i.exec(s); return h || m ? Math.round((h ? +h[1].replace(",", ".") * 60 : 0) + (m ? +m[1] : 0)) : null; };
 const AMOUNT = /^(?:[-*•·▢☐]\s*)?(?:\d|[¼½¾⅓⅔⅛]|a (?:pinch|handful)|una? (?:pizca|puñado))/i;
+const strip = (l) => l.replace(/^[#*\s]+|[*\s]+$/g, "");
+const headsIn = (ls) => ls.flatMap((l, i) => (HEAD.ingredients.test(strip(l)) && ls.slice(i + 1, i + 8).some((x) => AMOUNT.test(x)) ? [i] : []));
+const partOf = (ls, a, b) => { const mid = ls.slice(a + 1, b); return mid.some((l) => HEAD.steps.test(strip(l))) || mid.filter((l) => l.length > 60 && !AMOUNT.test(l)).length > 1; }; // true when a method stands between two lists, so they are two recipes
 function recipeFromText(text) {
   const ls = String(text).split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), bare = (l) => l.replace(/^[#*\s]+|[*\s]+$/g, "");
   let a = -1; // the last "Ingredients" heading with amounts right under it: pages repeat the word in their menus
-  ls.forEach((l, i) => { if (HEAD.ingredients.test(bare(l)) && ls.slice(i + 1, i + 8).some((x) => AMOUNT.test(x))) a = i; });
+  for (const i of headsIn(ls)) if (a < 0 || partOf(ls, a, i)) a = i; // the dough and the filling belong together
   let ingredients = [], steps = [], from = a;
   if (a >= 0) {
     let b = ls.findIndex((l, i) => i > a && HEAD.steps.test(bare(l))); const stop = (i) => { const e = ls.findIndex((l, j) => j > i && HEAD.end.test(bare(l))); return e < 0 ? ls.length : e; };
-    ingredients = ls.slice(a + 1, b < 0 ? stop(a) : b).filter((l) => !HEAD.end.test(bare(l)));
+    ingredients = ls.slice(a + 1, b < 0 ? stop(a) : b).filter((l) => !HEAD.end.test(bare(l)) && !HEAD.ingredients.test(bare(l)) && !/^(?:para|pour|for|für)\s+\d+\s+\p{L}+$/iu.test(bare(l)));
     if (b >= 0) steps = ls.slice(b + 1, stop(b)); else { const last = ingredients.findLastIndex((l) => AMOUNT.test(l) && l.length < 90); steps = ingredients.slice(last + 1).filter((l) => l.length > 40); ingredients = ingredients.filter((l) => !steps.includes(l)); }
   } else { // a caption or a note with no headings
     ingredients = ls.filter((l) => AMOUNT.test(l) && !/^\d+\s*[.)]/.test(l) && l.length < 90); const last = ls.lastIndexOf(ingredients.at(-1)); from = ls.indexOf(ingredients[0]);
@@ -59,8 +81,31 @@ function recipeFromText(text) {
   ingredients = ingredients.map((l) => l.replace(/^[-*•·▢☐]\s*/, "")).filter((l) => l.length < 160 && !/:$/.test(l) && !/^(?:\d+x|us customary|metric|scale|copy)\b/i.test(l));
   steps = steps.map((l) => l.replace(/^(?:step\s*|paso\s*)?\d+\s*[.):-]\s*/i, "").trim()).filter((l) => l.length > 8 && !/^(?:step|paso|[ée]tape)\s*\d+$/i.test(l));
   const find = (re) => ls.findIndex((l) => re.test(l)), after = (i) => (i < 0 ? "" : `${ls[i]} ${minutesIn(ls[i]) == null ? ls[i + 1] || "" : ""}`);
-  const y = find(/\b(?:serves|servings?|yield|raciones|comensales|para \d+ personas|personnes|portionen)\b/i), s = y < 0 ? null : firstNumber(ls[y]) ?? firstNumber(ls[y + 1]);
+  const y = find(/\b(?:serves|servings?|yield|raciones|comensales|para \d+ (?:personas|unidades|piezas|porciones)|personnes|portionen)\b/i), s = y < 0 ? null : firstNumber(ls[y]) ?? firstNumber(ls[y + 1]);
   const title = bare(ls.slice(0, Math.max(from, 0)).find((l) => l.length > 3 && l.length < 90 && !/[.!?]$/.test(l) && !HEAD.end.test(bare(l)) && !/skip|menu|search|subscribe|log ?in|jump to/i.test(l)) || "");
   return ingredients.length || steps.length ? { title, serves: s, prep: minutesIn(after(find(/^prep(?:aration)?(?: time)?\b|^tiempo de preparaci|^pr[eé]paration\s*:?\s*\d|^preparaci[oó]n\s*:?\s*\d/i))), cook: minutesIn(after(find(/^cook(?:ing)?(?: time)?\b|^tiempo de cocci|^cuisson\s*:?\s*\d|^cocci[oó]n\s*:?\s*\d/i))), ingredients, steps, image: null } : null;
 }
-if (typeof module !== "undefined") module.exports = { recipeFromPage, recipeFromText };
+// Some pages and cook book pages hold a few recipes: each has its own ingredients and its own method.
+const META = /^(?:dificultad|difficulty|difficult[ée]|tiempo|time|temps|total|para|pour|for|f[üu]r|serves|servings?|makes|yield|raciones|comensales|prep|cook|cuisson|cocci|preparaci|pr[ée]paration|zubereit|foto|photo|image|imagen|by|por|par)\b/i;
+function recipesFromText(text) {
+  const raw = String(text).split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l.replace(/^[\u0001\u0002]\s*/, "")), ls = raw.map((l) => l.replace(/^\u0001\s*/, "")), one = () => [recipeFromText(ls.filter((l) => l[0] !== "\u0002").join("\n"))].filter(Boolean);
+  const heads = []; for (const i of headsIn(ls)) if (!heads.length || partOf(ls, heads.at(-1), i)) heads.push(i);
+  if (heads.length < 2) return one();
+  const name = (l) => l[0] !== "\u0002" && l.length > 3 && l.length < 90 && (!AMOUNT.test(l) || /^\d+\s*[.)]\s*\p{L}/u.test(l)) && !META.test(l) && !HEAD.steps.test(strip(l)) && !HEAD.ingredients.test(strip(l)) && !HEAD.end.test(strip(l)), at = heads.map((h, k) => {
+    const from = k ? heads[k - 1] + 1 : 0; let loose = -1;
+    for (let i = h - 1; i >= from; i--) { if (raw[i][0] === "\u0001" && name(ls[i])) return i; if (loose < 0 && h - i < 13 && name(ls[i]) && !/[.!?:,;]$/.test(ls[i])) loose = i; }
+    return loose < 0 ? h : loose;
+  });
+  const out = at.map((i, k) => { const part = ls.slice(i, at[k + 1]), r = recipeFromText(part.filter((l) => l[0] !== "\u0002").join("\n")); return r && { ...r, title: i === heads[k] ? "" : strip(ls[i]).replace(/^\d+\s*[.)]\s*/, ""), image: part.find((l) => l[0] === "\u0002")?.slice(1).trim() || null }; });
+  const all = apart(out); return all.length > 1 ? all : one();
+}
+// A page can print the same recipe twice, once in the story and once on a card.
+const alike = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const apart = (rs) => rs.filter((r) => r && r.ingredients.length > 1 && r.steps.length).filter((r, i, all) => !all.slice(0, i).some((o) => (alike(r.title) && alike(r.title) === alike(o.title)) || r.ingredients.filter((x) => o.ingredients.some((y) => alike(x) === alike(y))).length > r.ingredients.length * .6)).slice(0, 24);
+function recipesFromPage(html) {
+  const nodes = []; for (const [, raw] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { const data = readLd(raw); if (data) findNodes(data, 0, nodes); }
+  let all = apart(nodes.map(fromNode)); if (all.length < 2) all = recipesFromText(bodyText(html, true));
+  if (all.length < 2) return [recipeFromPage(html)].filter(Boolean);
+  return all.map((r, i) => ({ ...r, title: r.title || `Recipe ${i + 1}` }));
+}
+if (typeof module !== "undefined") module.exports = { recipeFromPage, recipesFromPage, recipeFromText, recipesFromText, sourceOf, isReader };

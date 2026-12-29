@@ -158,11 +158,11 @@ const minutes = (r) => (r.prep == null && r.cook == null ? null : (r.prep || 0) 
 
 // filters: { season: ["Summer"], ... }. Within a group any match counts; across groups all must match.
 function findRecipes(recipes, query = "", filters = {}, sort = "title", state = { user: {} }) { // sort can also be a function
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const finds = typeof asked === "function" ? asked : require("./words.js").asked;
   const hits = recipes.filter((r) => {
     const tags = recipeTags(r);
-    const text = plain([r.title, r.intro, ...Object.values(tags).flat(), ...r.ingredients.map((i) => i.name)].join(" "));
-    return words.every((w) => text.includes(w)) &&
+    const text = [r.title, r.intro, ...Object.values(tags).flat(), ...r.ingredients.map((i) => i.name)].join(" ");
+    return finds(text, query) &&
       Object.entries(filters).every(([g, vals]) => !vals.length || vals.some((v) => (tags[g] || []).includes(v)));
   });
   const by = typeof sort === "function" ? sort : {

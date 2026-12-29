@@ -54,7 +54,9 @@ async function readPhotos(files, signal, say = () => {}) {
     const { data } = await w.recognize(c, { rotateAuto: true }, { blocks: true, text: false }); lines.push(...linesOf(data.blocks)); unsure.push(...doubtful(data.blocks)); sure += data.confidence / pictures.length;
   }
   if (sure < 45 || lines.join("").length < 30) throw { code: "none" };
-  const got = recipeFromText(lines.join("\n").replace(/\s+\W\s+(?=(?:prep|cook|cuisson|pr[eé]p|cocci|tiempo)[^\n]{0,24}\d)/gi, "\n")); // "Serves 4 · Prep 15 min · Cook 40 min" is three facts if (!got || !got.ingredients.length) throw { code: "text", text: lines.join("\n") }; // readable, but the parts are for you to point out
-  const kept = plain([got.title, ...got.ingredients, ...got.steps].join(" ")); return { ...got, unsure: [...new Set(unsure)].filter((x) => kept.includes(plain(x))).slice(0, 6) };
+  const text = lines.join("\n").replace(/\s+\W\s+(?=(?:prep|cook|cuisson|pr[eé]p|cocci|tiempo)[^\n]{0,24}\d)/gi, "\n"); // "Serves 4 · Prep 15 min · Cook 40 min" is three facts
+  const all = recipesFromText(text), got = all[0]; if (!got || !got.ingredients.length) throw { code: "text", text: lines.join("\n") }; // readable, but the parts are for you to point out
+  const words = (r) => { const kept = plain([r.title, ...r.ingredients, ...r.steps].join(" ")); return { ...r, unsure: [...new Set(unsure)].filter((x) => kept.includes(plain(x))).slice(0, 6) }; };
+  return { ...words(got), ...(all.length > 1 ? { all: all.map(words) } : {}) };
 }
 if (typeof module !== "undefined") module.exports = { linesOf };
