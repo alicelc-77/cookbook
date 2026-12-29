@@ -1,5 +1,5 @@
 // People who cook together share a home: recipes, cook books, the week and the shopping list. Everybody keeps their own
-// profile, ratings, favourites, diet and notes. On the server every recipe and cook book stays with whoever made it. weave()
+// profile, favourites and diet, and sees the ratings and notes of the others. On the server every recipe and cook book stays with whoever made it. weave()
 // lays them over each other for the screen, and unweave() finds out where a change belongs. No HTML in here.
 //   at: { me, home: { host, mates: [{ id, name, face }], books: [{ owner, id, name, face, people: [{ id, name, face }] }] },
 //         near: { [their id]: { user, books, plan, list } } }
@@ -11,7 +11,7 @@ const aRecipe = (u) => !!u && (u.made === true || !!u.edit);
 const goodId = (id) => typeof id === "string" && /^[\w-]{1,80}$/.test(id);
 const goodFace = (f) => (typeof f === "string" && /^[a-z]+(-[a-z]+)?$/.test(f) ? f : "tall-purple");
 // Whose home it is now, and people who are in a cook book I can see without being a friend of mine. cloud.js fills them.
-const atHome = { host: null, mates: [], books: [] }, visitors = {};
+const atHome = { host: null, mates: [], books: [] }, visitors = {}, ratedBy = {}; // ratedBy: what the people at home gave a recipe, { recipe: [{ uid, rating }] }
 const mateIn = (uid) => (uid ? atHome.mates.find((m) => m.id === uid) || null : null);
 const noHome = () => ({ host: null, mates: [], books: [] });
 const nearOne = () => ({ user: {}, books: {}, plan: {}, list: {} });
@@ -34,6 +34,7 @@ function cleanDoc(part, doc) {
   if (doc.tags && typeof doc.tags === "object") u.tags = Object.fromEntries(Object.entries(doc.tags).filter(([g]) => /^[a-z]{1,20}$/.test(g)).map(([g, l]) => [g, words(l, 60)]));
   if (Array.isArray(doc.unsure)) u.unsure = words(doc.unsure, 300);
   if (doc.by && typeof doc.by === "object") u.by = { person: text(doc.by.person, 40), recipe: text(doc.by.recipe, 80), name: text(doc.by.name, 40), colour: text(doc.by.colour, 20) };
+  if (Number.isInteger(doc.rating) && doc.rating > 0 && doc.rating < 6) u.rating = doc.rating;
   if (Array.isArray(doc.notes)) u.notes = doc.notes.filter((n) => n && typeof n === "object" && goodId(n.id)).map((n) => ({ id: n.id, text: text(n.text, 5000), step: Number.isInteger(n.step) ? n.step : null, at: n.at ? text(n.at, 40) : null, by: "me" }));
   return u;
 }
@@ -82,4 +83,4 @@ function unweave(before, after, own, { me, home }) {
 }
 const bookWith = (doc, { patch, add, cut }) => ({ ...doc, ...patch, recipes: [...(doc?.recipes || []).filter((x) => !cut.includes(x)), ...add.filter((x) => !(doc?.recipes || []).includes(x))] });
 const opsTogether = (a, b) => (a ? { patch: { ...a.patch, ...b.patch }, add: [...a.add.filter((x) => !b.cut.includes(x) && !b.add.includes(x)), ...b.add], cut: [...a.cut.filter((x) => !b.add.includes(x) && !b.cut.includes(x)), ...b.cut] } : b);
-if (typeof module !== "undefined") module.exports = { atHome, visitors, weave, unweave, bookWith, opsTogether, cleanDoc, noHome, nearOne };
+if (typeof module !== "undefined") module.exports = { atHome, visitors, ratedBy, weave, unweave, bookWith, opsTogether, cleanDoc, noHome, nearOne };

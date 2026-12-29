@@ -49,7 +49,7 @@ const cloud = (() => {
   const inTo = (state, rows) => { const s = { ...state }; for (const r of rows) if (Object.hasOwn(s, r.part) && !wait[`${r.part}/${r.id}`]) s[r.part] = { ...s[r.part], [r.id]: r.part === "books" ? later(`+${pass?.id}/${r.id}`, r.doc) : r.doc }; return s; };
   const waiting = (state) => { const s = { ...state }; for (const [k, doc] of Object.entries(wait)) if (!/^[~+]/.test(k)) { const i = k.indexOf("/"), part = k.slice(0, i); if (Object.hasOwn(s, part)) s[part] = { ...s[part], [k.slice(i + 1)]: doc }; } return s; };
   const session = (state, yes) => ({ ...state, app: { ...state.app, session: { in: yes }, ...(yes && !state.app.account ? { account: { fresh: true } } : {}) } });
-  let copying; const copy1 = () => { clearTimeout(copying); const me = pass?.id; copying = setTimeout(() => { if (me && pass?.id === me && store.ready) copies("readwrite", (c) => c.put({ state: own, last, near, guests, nearLast, home: { ...atHome } }, me)); }, 800); };
+  let copying; const copy1 = () => { clearTimeout(copying); const me = pass?.id; copying = setTimeout(() => { if (me && pass?.id === me && store.ready) copies("readwrite", (c) => c.put({ state: own, last, near, guests, nearLast, v: 2, home: { ...atHome } }, me)); }, 800); };
   const lay = () => weave(own, { me: pass?.id, home: atHome, near }), open = (state) => { own = state; store.load(lay()); };
   const shape = (h) => JSON.stringify([h.host, h.mates.map((m) => m.id), h.books.map((b) => [b.owner, b.id, b.people.map((p) => p.id)])]);
   const list = (x) => (Array.isArray(x) ? x : []), human = (m) => ({ id: String(m.id), name: String(m.name || "A friend").slice(0, 40), face: goodFace(m.face) });
@@ -74,7 +74,7 @@ const cloud = (() => {
   }
   // Who else is in the cook books I can see, with their recipes. Someone I don't know goes under the name of whose cook book it is.
   function seat() {
-    for (const k in visitors) delete visitors[k]; const me = pass?.id, known = new Map(atHome.books.flatMap((b) => [[b.owner, b], ...b.people.map((p) => [p.id, p])])); known.delete(me);
+    for (const k in visitors) delete visitors[k]; for (const k in ratedBy) delete ratedBy[k]; for (const m of atHome.mates) for (const [id, d] of Object.entries(near[m.id]?.user || {})) if (d.rating) (ratedBy[id] ??= []).push({ uid: m.id, rating: d.rating }); const me = pass?.id, known = new Map(atHome.books.flatMap((b) => [[b.owner, b], ...b.people.map((p) => [p.id, p])])); known.delete(me);
     const sit = (uid) => { const id = pidOf(own, uid), p = known.get(uid); return (visitors[id] ??= { ...own.people[id], id, uid, name: own.people[id]?.name || p.name, face: p.face, colour: own.people[id]?.colour || PEOPLE[[...uid].reduce((n, c) => n + c.charCodeAt(0), 0) % PEOPLE.length], recipes: [] }); };
     for (const uid of known.keys()) if (!mateIn(uid)) sit(uid);
     for (const [uid, docs] of Object.entries(guests)) for (const r of cloud.recipes(Object.entries(docs).map(([id, doc]) => ({ id, doc })))) {
@@ -106,7 +106,7 @@ const cloud = (() => {
   // Opens the cook book of whoever is signed in. Never with half of it: a change to what isn't there yet would replace it.
   async function enter(patient) {
     wait = read(`${KEY}:${pass.id}`) || {}; last = ""; const kept = await copies("readonly", (c) => c.get(pass.id));
-    if (kept?.state) { last = kept.last || ""; near = kept.near || {}; guests = kept.guests || {}; nearLast = kept.nearLast || ""; setHome(kept.home); own = session(waiting({ ...emptyState(), ...kept.state }), true); replay(); seat(); open(own); catchUp().catch(() => {}); }
+    if (kept?.state) { last = kept.last || ""; near = kept.near || {}; guests = kept.guests || {}; nearLast = (kept.v === 2 && kept.nearLast) || ""; setHome(kept.home); own = session(waiting({ ...emptyState(), ...kept.state }), true); replay(); seat(); open(own); catchUp().catch(() => {}); }
     else for (let ms = 2000; ; ms = Math.min(ms * 2, 30000)) {
       try { setHome(null); near = {}; guests = {}; nearLast = ""; const rows = await pull(); own = session(waiting(inTo(emptyState(), rows)), true); await around(); open(own); copy1(); break; }
       catch (e) { if (!patient || e.code === "signin") throw e; cloud.late(); await nap(ms); }
@@ -160,14 +160,22 @@ const cloud = (() => {
       return s;
     });
     for (const id in theirs) if (!at[id]) delete theirs[id];
-    await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { try { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); } catch { missing = true; } })); if (missing) { clearTimeout(anew); anew = setTimeout(() => { if (pass) friends().catch(() => {}); }, 15000); } seat(); store.state = lay(); store.onchange(); await settle();
+    const gifts = sent(at); await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { try { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); } catch { missing = true; } })); await gifts; if (!pass) return; if (missing) { clearTimeout(anew); anew = setTimeout(() => { if (pass) friends().catch(() => {}); }, 15000); } seat(); store.state = lay(); store.onchange(); await settle();
+  }
+  // What friends sent me. A database that doesn't have it yet, or a bad connection, just means there is nothing new.
+  async function sent(at) {
+    let rows; try { rows = await rpc("my_handed"); } catch { return; } if (!pass) return; const by = Object.fromEntries(Object.entries(at).map(([id, uid]) => [uid, id]));
+    handed = (Array.isArray(rows) ? rows : []).filter((x) => by[x.sender] && goodId(x.item) && ["recipe", "book"].includes(x.kind)).map((x) => {
+      const r = x.kind === "recipe" ? cloud.recipes([...(x.doc?.made ? [] : [{ id: "", doc: { only: [x.item] } }]), ...(x.doc ? [{ id: x.item, doc: x.doc }] : [])])[0] : null, was = handed.find((h) => h.id === x.id);
+      return { id: x.id, from: by[x.sender], kind: x.kind, item: x.item, note: String(x.note || "").slice(0, 300), at: x.made_at, r, ...(was?.closed ? { closed: true } : {}) };
+    }).filter((x) => x.kind === "book" || x.r).concat(handed.filter((h) => h.closed && h.r && !(rows || []).some((x) => x.id === h.id)));
   }
   const nameFor = (mail) => (mail ? mail.split("@")[0] : "A friend");
 
   async function take(id) { const yes = await rpc("take_invite", { invite: id }) === true; if (yes && store.ready) { await catchUp().catch(() => {}); await friends(true).catch(() => {}); } return yes; }
   async function part() { await flush(); if (Object.keys(wait).length) throw no("offline", 0); await rpc("leave_home"); await catchUp(); await catchUp(); await friends().catch(() => {}); }
   const uuid = (id) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
-  function leave() { clearTimeout(timer); clearTimeout(copying); wait = {}; last = ""; near = {}; guests = {}; nearLast = ""; tried = {}; setHome(null); for (const id in theirs) delete theirs[id]; for (const id in visitors) delete visitors[id]; open(session(emptyState(), false)); }
+  function leave() { clearTimeout(timer); clearTimeout(copying); wait = {}; last = ""; near = {}; guests = {}; nearLast = ""; tried = {}; setHome(null); for (const id in theirs) delete theirs[id]; handed = []; for (const id in shelved) delete shelved[id]; for (const id in ratedBy) delete ratedBy[id]; for (const id in visitors) delete visitors[id]; open(session(emptyState(), false)); }
   async function out() {
     if (!pass) return leave(); await Promise.race([flush(), nap(4000)]); const was = pass; if (!was) return; const left = Object.keys(wait).length;
     ask("/auth/v1/logout?scope=local", { token: was.access }).catch(() => {}); if (!left) put(`${KEY}:${was.id}`, null); // what never arrived is sent the next time this person signs in here
@@ -175,10 +183,11 @@ const cloud = (() => {
   }
 
   if (on) {
-    const WHYS = { user_already_exists: "taken", email_exists: "taken", invalid_credentials: "login", weak_password: "weak", email_not_confirmed: "confirm", email_address_invalid: "email", validation_failed: "email", offline: "offline" };
+    const WHYS = { user_already_exists: "taken", email_exists: "taken", invalid_credentials: "login", weak_password: "weak", email_not_confirmed: "confirm", email_address_invalid: "email", validation_failed: "email", otp_expired: "wrong", same_password: "same", offline: "offline" };
     const why = (e) => no(e.status === 429 ? "many" : WHYS[e.code] || "other", e.status), guest = async () => { const g = account.guest; if (g) { g.took = await take(g.id).catch(() => false); account.guest = null; } };
+    let lost = null; // who has typed the right code and still has to choose a new password
     Object.assign(account, {
-      live: true, codes: false,
+      live: true, codes: false, resets: !!CLOUD.resets,
       async signUp(email, password) {
         const x = await ask("/auth/v1/signup", { body: { email, password } }).catch((e) => { throw why(e); }); if (!x?.access_token) throw no("confirm");
         keepPass(x); const n = email.split(/[@+._\d-]/)[0].slice(0, 24), old = store.saved(account.id(email)); // a cook book made in this browser before there were accounts comes along
@@ -188,6 +197,12 @@ const cloud = (() => {
       async logIn(email, password) {
         keepPass(await ask("/auth/v1/token?grant_type=password", { body: { email, password } }).catch((e) => { throw why(e); }));
         try { await enter(false); } catch (e) { keepPass(null); throw why(e); } await guest();
+      },
+      async sendCode(email) { await ask("/auth/v1/recover", { body: { email } }).catch((e) => { throw why(e); }); }, // says the same whether or not there is an account
+      async check(email, code) { lost = await ask("/auth/v1/verify", { body: { type: "recovery", email, token: code } }).catch((e) => { throw why(e); }); if (!lost?.access_token) { lost = null; throw no("wrong"); } },
+      async newPassword(password) {
+        if (!lost) throw no("wrong"); await ask("/auth/v1/user", { method: "PUT", token: lost.access_token, body: { password } }).catch((e) => { throw why(e); });
+        keepPass(lost); lost = null; try { await enter(false); } catch (e) { keepPass(null); throw why(e); } await guest();
       },
       async invitation(id) { if (!uuid(id)) return null; const x = await (pass ? mine : ask)("/rest/v1/rpc/see_invite", { body: { invite: id } }); return x && { ...x, face: goodFace(x.face) }; },
       async openLink(fresh) { const id = await rpc("my_link", { fresh: !!fresh }); if (!uuid(id)) throw no("busy"); return id; }, // one link for all friends
@@ -206,5 +221,5 @@ const cloud = (() => {
     setInterval(() => { if (pass && store.ready && !document.hidden && (atHome.mates.length || atHome.books.length) && Date.now() - pulled > 2e4) catchUp().catch(() => {}); }, 25000); // someone at home may be cooking too
     addEventListener("storage", (e) => { if (e.key === KEY && read(KEY)?.id !== pass?.id) location.reload(); else if (e.key === KEY) pass = read(KEY); }); // signed in or out in another tab
   }
-  return { on, out, take, part, near: () => catchUp(), late() {}, recipes: () => [], drop: (uid) => rpc("drop_friend", { friend: uid }), who: () => pass?.id };
+  return { on, out, take, part, near: () => catchUp(), late() {}, recipes: () => [], shelf: (uid) => rpc("friend_shelf", { friend: uid }), hand: async (to, what, item, message) => { await flush(); return rpc("hand_over", { takers: to, what, item_id: item, message }); }, unhand: (id) => rpc("close_handed", { which: id }), drop: (uid) => rpc("drop_friend", { friend: uid }), who: () => pass?.id };
 })();

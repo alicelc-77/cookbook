@@ -3,7 +3,7 @@
 const letter = ({ from, book, home, link, base = "" }) => {
   const e = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), who = e(from), font = "font-family:'Baloo Bhaijaan 2','Trebuchet MS',Verdana,sans-serif;";
   const subject = `${from} invited you to Cook Book`, first = home ? `${from} wants to cook together with you at home.` : book ? `${from} wants to share the cook book “${book}” with you.` : `${from} wants to swap recipes with you.`;
-  const then = home ? "Share your recipes, cook books, week and one shopping list. You each keep your own profile and notes." : "Keep the recipes you love, plan your week and write one shopping list together.", small = `The link works for 14 days. If you don't know ${from}, you can ignore this email.`;
+  const then = home ? "Share your recipes, cook books, week and one shopping list. You each keep your own profile." : "Keep the recipes you love, plan your week and write one shopping list together.", small = `The link works for 14 days. If you don't know ${from}, you can ignore this email.`;
   return { subject, text: `${first}\n\n${then}\n\nJoin here: ${link}\n\n${small}`,
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${e(subject)}</title><style>@import url('https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;800&display=swap');</style></head>
 <body style="margin:0;padding:0;background:#ff6200"><div style="display:none;max-height:0;overflow:hidden">${e(first)}</div>

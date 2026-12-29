@@ -60,6 +60,22 @@ create table if not exists public.book_people (
 );
 create index if not exists book_people_person on public.book_people (person);
 
+-- A recipe or a cook book that somebody sent to a friend, with a little note. It waits on the friend's home page until they close it,
+-- for 60 days at most. The recipe itself is read from whoever has it, so the friend always sees it as it is now.
+create table if not exists public.handed (
+  id uuid primary key default gen_random_uuid(),
+  sender uuid not null references auth.users on delete cascade,
+  taker uuid not null references auth.users on delete cascade,
+  kind text not null check (kind in ('recipe', 'book')),
+  item text not null check (length(item) between 1 and 200),
+  note text not null default '' check (length(note) <= 300),
+  made_at timestamptz not null default now(),
+  unique (sender, taker, kind, item), check (sender <> taker)
+);
+create index if not exists handed_taker on public.handed (taker);
+alter table public.handed enable row level security; -- only through these functions
+revoke all on public.handed from anon, authenticated;
+
 alter table public.homes enable row level security; -- the same for these three: only through the functions
 alter table public.mates enable row level security;
 alter table public.book_people enable row level security;
@@ -145,19 +161,30 @@ $$;
 create or replace function public.drop_friend(friend uuid) returns void
 language sql security definer set search_path = '' as $$
   delete from public.book_people where (owner = auth.uid() and person = friend) or (owner = friend and person = auth.uid());
+  delete from public.handed where (sender = auth.uid() and taker = friend) or (sender = friend and taker = auth.uid());
   delete from public.friends where a = least(auth.uid(), friend) and b = greatest(auth.uid(), friend)
 $$;
 
--- The recipes of a friend: what is needed to cook them. Notes, ratings, plans and lists stay private, and what they copied from
--- somebody else stays out. A row without an id means that this friend also has the recipes the first cook book came with.
+-- Somebody can hide what isn't in a cook book they share. Then this holds the recipes that are in a cook book with both of us in it,
+-- and otherwise it is null: everything shows.
+create or replace function public.open_to(who uuid, me uuid) returns text[] language sql stable set search_path = '' as $$
+  select case when exists (select 1 from public.docs s where s.owner = who and s.part = 'app' and s.id = 'settings' and s.doc ->> 'onlyshared' = 'true') then array(
+    select distinct r from public.docs d, jsonb_array_elements_text(coalesce(d.doc -> 'recipes', '[]'::jsonb)) r
+    where d.part = 'books' and not coalesce((d.doc ->> 'deleted')::boolean, false)
+      and (d.owner = who or exists (select 1 from public.book_people p where p.owner = d.owner and p.book = d.id and p.person = who))
+      and (d.owner = me or exists (select 1 from public.book_people p where p.owner = d.owner and p.book = d.id and p.person = me))) end
+$$;
+
+-- The recipes of a friend, with their notes and rating. Plans and lists stay private, and what they copied from somebody else stays
+-- out. A row without an id means that this friend also has the recipes the first cook book came with, or "only" some of them.
 create or replace function public.friend_recipes(friend uuid) returns table (id text, doc jsonb)
 language sql stable security definer set search_path = '' as $$
-  select d.id, (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(d.doc) as x(k, v) where k in ('made', 'edit', 'image', 'at', 'binned'))
-  from public.docs d
-  where d.owner = friend and d.part = 'user' and not d.doc ? 'by' and d.doc ?| array['made', 'edit', 'image', 'binned']
+  select d.id, (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(d.doc) as x(k, v) where k in ('made', 'edit', 'image', 'at', 'binned', 'notes', 'note', 'rating'))
+  from public.docs d cross join (select public.open_to(friend, auth.uid()) as ids) o
+  where d.owner = friend and d.part = 'user' and not d.doc ? 'by' and d.doc ?| array['made', 'edit', 'image', 'binned', 'notes', 'note', 'rating'] and (o.ids is null or d.id = any (o.ids))
     and exists (select 1 from public.friends f where f.a = least(auth.uid(), friend) and f.b = greatest(auth.uid(), friend))
   union all
-  select '', '{}'::jsonb from public.docs d
+  select '', case when o.ids is null then '{}'::jsonb else jsonb_build_object('only', to_jsonb(o.ids)) end from public.docs d cross join (select public.open_to(friend, auth.uid()) as ids) o
   where d.owner = friend and d.part = 'app' and d.id = 'account' and d.doc ->> 'fresh' = 'false'
     and exists (select 1 from public.friends f where f.a = least(auth.uid(), friend) and f.b = greatest(auth.uid(), friend))
 $$;
@@ -184,7 +211,32 @@ create or replace function public.my_home() returns jsonb language sql stable se
       where x.owner = auth.uid() or x.inside or public.lives_with(x.owner, auth.uid())), '[]'::jsonb))
 $$;
 
--- What I may read of others: recipes, notes and cook books of the people I live with, the week and list of our host, cook books
+-- What a friend has on their cook page besides their own recipes: their cook books (not the ones I am in, those come with my_home),
+-- which recipes they saved, and the names and avatars of their friends. "more" holds what is in there but isn't theirs: copies, and
+-- recipes of the people they live with, with this friend's notes and rating where they have them.
+create or replace function public.friend_shelf(friend uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid(); shown jsonb; saved jsonb; ids text[]; may text[] := public.open_to(friend, auth.uid());
+begin
+  if me is null or not exists (select 1 from public.friends f where f.a = least(me, friend) and f.b = greatest(me, friend)) then raise exception 'not your friend' using errcode = '42501'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'recipes', b.recipes) order by b.id), '[]'::jsonb) into shown from (
+    select d.id, d.doc -> 'name' as name, coalesce((select jsonb_agg(r order by n) from jsonb_array_elements_text(coalesce(d.doc -> 'recipes', '[]'::jsonb)) with ordinality x(r, n) where may is null or r = any (may)), '[]'::jsonb) as recipes
+    from public.docs d where d.owner = friend and d.part = 'books' and not coalesce((d.doc ->> 'deleted')::boolean, false)
+      and not exists (select 1 from public.book_people p where p.owner = friend and p.book = d.id and p.person = me)) b where may is null or b.recipes <> '[]'::jsonb;
+  select coalesce(jsonb_agg(d.id order by d.id), '[]'::jsonb) into saved from public.docs d where d.owner = friend and d.part = 'user' and d.doc ->> 'fav' = 'true' and not coalesce((d.doc ->> 'binned')::boolean, false) and (may is null or d.id = any (may));
+  select array(select jsonb_array_elements_text(saved) union select r from jsonb_array_elements(shown) b, jsonb_array_elements_text(b -> 'recipes') r) into ids;
+  return jsonb_build_object('books', shown, 'favs', saved,
+    'friends', coalesce((select jsonb_agg(public.card(x.id) || jsonb_build_object('known', x.known) order by x.known desc, x.id) from (
+      select y.id, exists (select 1 from public.friends g where g.a = least(me, y.id) and g.b = greatest(me, y.id)) as known
+      from (select case when f.a = friend then f.b else f.a end as id from public.friends f where friend in (f.a, f.b)) y where y.id <> me ) x), '[]'::jsonb),
+    'more', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'doc', m.doc)) from (
+      select distinct on (d.id) d.id, (select jsonb_object_agg(k, v) from jsonb_each(d.doc) as x(k, v) where k in ('made', 'edit', 'image', 'at'))
+        || (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from public.docs m, jsonb_each(m.doc) as x(k, v) where m.owner = friend and m.part = 'user' and m.id = d.id and k in ('notes', 'note', 'rating')) as doc
+      from public.docs d where d.part = 'user' and d.id = any (ids) and d.doc ->> 'made' = 'true' and not coalesce((d.doc ->> 'binned')::boolean, false)
+        and (d.owner = friend and d.doc ? 'by' or d.owner <> me and public.lives_with(friend, d.owner)) order by d.id, d.owner = friend desc) m), '[]'::jsonb));
+end $$;
+
+-- What I may read of others: recipes, notes, ratings and cook books of the people I live with, the week and list of our host, cook books
 -- I was added to, and as part "guest" the recipes in shared cook books that belong to neither me nor my home.
 create or replace function public.near_docs(since timestamptz default null) returns table (owner uuid, part text, id text, doc jsonb, changed_at timestamptz)
 language sql stable security definer set search_path = '' as $$
@@ -194,14 +246,14 @@ language sql stable security definer set search_path = '' as $$
     having p.owner = (select id from me) or bool_or(p.person = (select id from me)) or p.owner in (select person from home)),
   open as (select s.owner, s.people, d.doc, d.changed_at from shared s join public.docs d on d.owner = s.owner and d.part = 'books' and d.id = s.book where not coalesce((d.doc ->> 'deleted')::boolean, false)),
   all_rows as (
-    select d.owner, d.part, d.id, case when public.is_recipe(d.doc) then d.doc - array['fav', 'rating', 'done', 'eat', 'lighter', 'adds', 'plain', 'note'] else jsonb_build_object('notes', d.doc -> 'notes') end as doc, d.changed_at
-      from public.docs d where d.owner in (select person from home) and d.part = 'user' and (public.is_recipe(d.doc) or d.doc ? 'notes')
+    select d.owner, d.part, d.id, case when public.is_recipe(d.doc) then d.doc - array['fav', 'done', 'eat', 'lighter', 'adds', 'plain', 'note'] else jsonb_strip_nulls(jsonb_build_object('notes', d.doc -> 'notes', 'rating', d.doc -> 'rating')) end as doc, d.changed_at
+      from public.docs d where d.owner in (select person from home) and d.part = 'user' and (public.is_recipe(d.doc) or d.doc ?| array['notes', 'rating'])
     union all select d.owner, d.part, d.id, d.doc - 'with', d.changed_at from public.docs d where d.part = 'books' and (d.owner in (select person from home)
       or exists (select 1 from public.book_people p, me where p.owner = d.owner and p.book = d.id and p.person = me.id))
     union all select d.owner, d.part, d.id, d.doc, d.changed_at from public.docs d where d.part in ('plan', 'list') and d.owner in (select person from home)
       and d.owner = (select h.host from public.homes h join public.mates m on m.home = h.id, me where m.person = me.id)
     union all select g.owner, 'guest', g.id, g.doc, g.changed_at from (
-      select distinct on (d.owner, d.id) d.owner, d.id, d.doc - public.private_parts() as doc, greatest(d.changed_at, o.changed_at) as changed_at
+      select distinct on (d.owner, d.id) d.owner, d.id, d.doc - array['fav', 'done', 'eat', 'lighter', 'adds', 'plain'] as doc, greatest(d.changed_at, o.changed_at) as changed_at
       from open o join public.docs d on d.part = 'user' and public.is_recipe(d.doc) and o.doc -> 'recipes' ? d.id
         and (d.owner = o.owner or d.owner = any (o.people) or public.lives_with(o.owner, d.owner))
       where d.owner <> (select id from me) and d.owner not in (select person from home) order by d.owner, d.id, o.changed_at desc) g
@@ -281,10 +333,40 @@ begin
   if (select count(*) from public.mates x where x.home = place) < 2 then delete from public.homes where id = place; end if;
 end $$;
 
+-- Returns how many friends get it.
+create or replace function public.hand_over(takers uuid[], what text, item_id text, message text default '') returns integer
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); n integer;
+begin
+  if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  if (select count(*) from public.handed h where h.sender = me and h.made_at > now() - interval '1 day') + coalesce(array_length(takers, 1), 0) > 60 then raise exception 'too many today'; end if;
+  if what = 'book' and not exists (select 1 from public.docs d where d.owner = me and d.part = 'books' and d.id = item_id) then raise exception 'not yours to send' using errcode = '42501'; end if;
+  insert into public.handed (sender, taker, kind, item, note)
+    select me, f.id, what, item_id, left(trim(coalesce(message, '')), 300) from (select case when a = me then b else a end as id from public.friends where me in (a, b)) f where f.id = any (takers)
+    on conflict (sender, taker, kind, item) do update set note = excluded.note, made_at = now();
+  get diagnostics n = row_count; return n;
+end $$;
+
+-- What friends sent me. A row without a doc is one of the recipes that the first cook book came with.
+create or replace function public.my_handed() returns table (id uuid, sender uuid, kind text, item text, note text, made_at timestamptz, doc jsonb)
+language sql stable security definer set search_path = '' as $$
+  select h.id, h.sender, h.kind, h.item, h.note, h.made_at, r.doc from public.handed h
+  left join lateral (select (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(d.doc) as x(k, v) where k in ('made', 'edit', 'image', 'at', 'binned', 'notes', 'note', 'rating')) as doc
+    from public.docs d where h.kind = 'recipe' and d.part = 'user' and d.id = h.item and (d.owner = h.sender or public.is_recipe(d.doc) and public.lives_with(h.sender, d.owner))
+    order by public.is_recipe(d.doc) desc, d.owner = h.sender desc limit 1) r on true
+  where h.taker = auth.uid() and h.made_at > now() - interval '60 days' and not coalesce((r.doc ->> 'binned')::boolean, false)
+    and exists (select 1 from public.friends f where f.a = least(h.taker, h.sender) and f.b = greatest(h.taker, h.sender))
+    and (r.doc is not null and r.doc ? 'made' or h.kind = 'book' or exists (select 1 from public.docs a where a.owner = h.sender and a.part = 'app' and a.id = 'account' and a.doc ->> 'fresh' = 'false'))
+  order by h.made_at desc limit 20
+$$;
+create or replace function public.close_handed(which uuid) returns void language sql security definer set search_path = '' as $$ delete from public.handed where id = which and taker = auth.uid() $$;
+
 -- A free project goes to sleep after a week without visitors. The app calls this once a day.
 create or replace function public.awake() returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.docs) or true $$;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.see_invite(uuid), public.awake() to anon, authenticated;
-grant execute on function public.make_invite(text, text, boolean), public.my_link(boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid),
+grant execute on function public.make_invite(text, text, boolean), public.my_link(boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid), public.friend_shelf(uuid),
+  public.hand_over(uuid[], text, text, text), public.my_handed(), public.close_handed(uuid),
   public.my_home(), public.near_docs(timestamptz), public.near_save(uuid, text, text, jsonb), public.edit_book(uuid, text, jsonb, text[], text[]), public.share_book(text, uuid[]), public.leave_home() to authenticated;

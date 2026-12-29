@@ -51,4 +51,4 @@ module.exports = async (req, res) => {
     res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, image, link: url, ...(all.length > 1 ? { all } : {}) }));
   } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused", ...(image ? { image } : {}) })); }
 };
-Object.assign(module.exports, { inside, underVideo, cover });
+Object.assign(module.exports, { inside, check, no, underVideo, cover });

@@ -21,6 +21,12 @@
       "schedule": "0 5 * * *"
     }
   ],
+  "rewrites": [
+    {
+      "source": "/join/:id",
+      "destination": "/api/join?id=:id"
+    }
+  ],
   "headers": [
     {
       "source": "/vendor/(.*)",

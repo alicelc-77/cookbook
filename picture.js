@@ -6,8 +6,11 @@ async function recipePicture(card) {
   const colour = (c) => { const v = /var\((--[\w-]+)\)/.exec(c); return v ? css.getPropertyValue(v[1]).trim() : c; };
   const font = (size, weight = 400) => `${weight} ${size}px "Baloo Bhaijaan 2", system-ui, sans-serif`;
   await Promise.all([400, 500, 700, 800].map((w) => document.fonts.load(font(20, w), "Aé½").catch(() => {})));
-  const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-  const [photo, face, logo] = await Promise.all([card.photo, card.face, "assets/logo-black.svg"].map((s) => (s ? load(s) : null)));
+  const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); if (/^https?:/.test(src)) i.crossOrigin = "anonymous"; i.src = src; });
+  // A photo from another site spoils the canvas unless that site allows it. If it does not, our own server fetches it.
+  const far = async (src) => { const i = await load(src); if (i) return i; const res = await fetch(`/api/photo?url=${encodeURIComponent(src)}`, { signal: AbortSignal.timeout(12000) }).catch(() => null); if (!res?.ok) return null; const url = URL.createObjectURL(await res.blob()), got = await load(url); URL.revokeObjectURL(url); return got; };
+  let [photo, face, logo] = await Promise.all([card.photo, card.face, "assets/logo-black.svg"].map((s) => (s ? /^https?:/.test(s) ? far(s) : load(s) : null)));
+  if (card.photo && !photo && card.spare) { photo = await load(card.spare[0]); card = { ...card, ground: card.spare[1] }; card.lost?.(); }
   const ink = "#000", soft = colour("var(--soft)"), line = colour("var(--line)"), orange = colour("var(--orange-500)"), purple = colour("var(--neon-purple-600)"), lime = colour("var(--neon-green-500)");
   const pen = document.createElement("canvas").getContext("2d"), todo = [], draw = (fn) => todo.push(fn); let y = 0;
   const box = (c, x, top, w, h, r, fill, stroke, dash) => { c.beginPath(); c.roundRect(x, top, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); } };

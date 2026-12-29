@@ -8,6 +8,7 @@ In Vercel, import this repository, keep the settings as they are, and deploy. Ev
 
 - `index.html`, `app.js` and the other files at the root are served as they are.
 - `api/import.js` is a function that opens a recipe page and returns only the recipe.
+- `api/photo.js` fetches the photo of a recipe from its site, so that it can be in the picture people share.
 - `vendor/ocr` reads recipes from pictures on the visitor's own device (Tesseract.js, Apache 2.0).
 - `vercel.json` holds the time limit of the function and the caching and security headers.
 
@@ -26,7 +27,7 @@ Without the key, `api/ready.js` says so and the app doesn't offer video or trans
 
 ## Pictures in the onboarding
 
-From Wikimedia Commons, cropped. CC BY asks for a credit, so the bottom of the settings page names everyone (`PHOTOS` in `app.js`).
+From Wikimedia Commons, cropped. CC BY asks for a credit, so the small print under the seasonal calendar names them (`PHOTOS` in `app.js`).
 
 - `assets/hello-pumpkin-soup.jpg`: Cala, CC0, https://commons.wikimedia.org/wiki/File:Autumn_Soup_(Unsplash).jpg
 - `assets/hello-okonomiyaki.jpg`: ノボホショコロトソ, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Okonomiyaki_in_Hiroshima_02.jpg

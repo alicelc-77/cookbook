@@ -12,7 +12,7 @@ module.exports = answer(async (req, { email, book, home }) => {
   if (res.status === 401 || res.status === 403) throw no(401, "signin");
   const made = await res.json().catch(() => null); if (!res.ok) { if (/too many/.test(made?.message)) throw no(429, "many"); console.error("make_invite", res.status, made?.message); throw no(502, "busy"); }
   const base = `https://${req.headers["x-forwarded-host"] || req.headers.host}/`; // wherever the app lives today; answer() has checked it
-  const { subject, html, text } = letter({ from: safeName(made.sender) || "A friend", book: safeName(made.book, 60), home: made.home, link: `${base}#join-${made.id}`, base });
+  const { subject, html, text } = letter({ from: safeName(made.sender) || "A friend", book: safeName(made.book, 60), home: made.home, link: `${base}join/${made.id}`, base });
   const sent = await fetch(`${POST}/emails`, { method: "POST", signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "idempotency-key": `invite-${made.id}` }, body: JSON.stringify({ from: sender, to: [email], subject, html, text }) }).catch(() => { throw no(502, "busy"); });
   if (!sent.ok) { console.error("Resend", sent.status, (await sent.text()).slice(0, 200)); throw no(sent.status === 429 ? 429 : 502, sent.status === 429 ? "many" : "busy"); }
   return { sent: new Date().toISOString() };
