@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
   res.statusCode = 200; res.setHeader("content-type", "text/html; charset=utf-8"); res.setHeader("cache-control", "private, no-store"); res.setHeader("x-robots-tag", "noindex");
   res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(title)}</title><meta name="description" content="${e(text)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Cook Book"><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(text)}">
-<meta property="og:image" content="${e(base)}assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Cook Book characters">
+<meta property="og:image" content="${e(base)}assets/share.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Cook Book characters">
 <meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#bbff00">
 <script>location.replace("${to}")</script><noscript><meta http-equiv="refresh" content="0;url=${to}"></noscript><style>body{margin:0;background:#bbff00}a{color:#171717}</style></head><body><noscript><a href="${to}">Open Cook Book</a></noscript></body></html>`);
 };

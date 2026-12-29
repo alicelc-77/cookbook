@@ -4,11 +4,11 @@ const store = {
   state: emptyState(), db: null, book: "", made: {}, ready: false, queue: [], writes: 0, chain: Promise.resolve(),
   onchange() {}, onerror() {},
 
-  change(fn) {
+  change(fn, far) {
     const before = store.state;
     store.state = fn(before);
     if (store.ready) store.save(before, store.state); else store.queue.push(fn);
-    store.onchange();
+    store.onchange(far);
   },
   save(before, after) {
     if (store.book) store.made[store.book] = after;

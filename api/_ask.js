@@ -10,13 +10,13 @@ async function bodyOf(req) {
   const parts = []; let size = 0; for await (const c of req) { size += c.length; if (size > BIG) throw no(413, "big"); parts.push(c); }
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
-// Only the app itself may ask, and nobody more than 15 times an hour, so that one visitor can't use up
+// Only the app itself may ask, and nobody more than 15 times an hour (40 for pages of a notebook), so that one visitor can't use up
 // the day for all. It slows misuse down, it does not stop it: that takes accounts.
-function allow(req) {
+function allow(req, most) {
   let from = null; try { from = new URL(req.headers.origin).host; } catch {}
   if (req.method !== "POST" || !from || from !== (req.headers["x-forwarded-host"] || req.headers.host)) throw no(403, "refused");
   const who = String(req.headers["x-real-ip"] || req.socket?.remoteAddress || "?"), now = Date.now(), mine = (seen.get(who) || []).filter((t) => now - t < HOUR);
-  if (mine.length >= MANY) throw no(429, "many"); mine.push(now); seen.set(who, mine); if (seen.size > 5000) seen.clear();
+  if (mine.length >= most) throw no(429, "many"); mine.push(now); seen.set(who, mine); if (seen.size > 5000) seen.clear();
 }
 // When it says to wait a few seconds that is done here. Longer than that means the minute or the day is used up.
 async function groq(path, body, type, patience = 20) {
@@ -37,9 +37,9 @@ async function hear(wav) { // what is said, without the words it makes up over m
   const form = new FormData(); form.append("file", new Blob([wav], { type: "audio/wav" }), "sound.wav"); form.append("model", "whisper-large-v3"); form.append("response_format", "verbose_json"); form.append("temperature", "0");
   const got = await groq("/audio/transcriptions", form); return (got.segments || []).filter((x) => !(x.no_speech_prob > .6)).map((x) => String(x.text).trim()).join(" ").slice(0, 4000);
 }
-const answer = (fn) => async (req, res) => {
+const answer = (fn, most = MANY) => async (req, res) => {
   res.setHeader("content-type", "application/json"); res.setHeader("cache-control", "no-store");
-  try { allow(req); let body; try { body = await bodyOf(req); } catch (e) { throw e.why ? e : no(400, "bad"); } const out = await fn(req, body || {}); res.statusCode = 200; res.end(JSON.stringify(out)); }
+  try { allow(req, most); let body; try { body = await bodyOf(req); } catch (e) { throw e.why ? e : no(400, "bad"); } const out = await fn(req, body || {}); res.statusCode = 200; res.end(JSON.stringify(out)); }
   catch (e) { if (!e.why) console.error(e); res.statusCode = e.status || 500; res.end(JSON.stringify({ error: e.why || "busy" })); }
 };
 module.exports = { chat, hear, answer, no };

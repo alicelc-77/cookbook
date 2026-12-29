@@ -13,6 +13,9 @@
     },
     "api/video.js": {
       "maxDuration": 120
+    },
+    "api/page.js": {
+      "maxDuration": 90
     }
   },
   "crons": [

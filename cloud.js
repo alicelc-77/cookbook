@@ -158,9 +158,9 @@ const cloud = (() => {
       }
       for (const [id, p] of Object.entries(s.people)) if (p.uid && !p.off && !at[id]) s = setPerson(s, id, { off: true });
       return s;
-    });
+    }, true);
     for (const id in theirs) if (!at[id]) delete theirs[id];
-    const gifts = sent(at); await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { try { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); } catch { missing = true; } })); await gifts; if (!pass) return; if (missing) { clearTimeout(anew); anew = setTimeout(() => { if (pass) friends().catch(() => {}); }, 15000); } seat(); store.state = lay(); store.onchange(); await settle();
+    const gifts = sent(at); await Promise.all(Object.entries(at).filter(([, uid]) => !mateIn(uid)).map(async ([id, uid]) => { try { theirs[id] = cloud.recipes(await rpc("friend_recipes", { friend: uid })); } catch { missing = true; } })); await gifts; if (!pass) return; if (missing) { clearTimeout(anew); anew = setTimeout(() => { if (pass) friends().catch(() => {}); }, 15000); } seat(); store.state = lay(); store.onchange(true); await settle();
   }
   // What friends sent me. A database that doesn't have it yet, or a bad connection, just means there is nothing new.
   async function sent(at) {
