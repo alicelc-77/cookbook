@@ -58,7 +58,7 @@ function recipeFromPage(html) {
 const HEAD = {
   ingredients: /^(?:the )?(?:ingredients?|ingredientes|ingr[ée]dients|zutaten|ingredienti)\b.{0,40}$/i,
   steps: /^(?:the )?(?:method|directions?|instructions?|preparation(?! time)|steps|how to make(?: it)?|preparaci[óo]n|elaboraci[óo]n|instrucciones|pasos|pr[ée]paration|[ée]tapes|zubereitung|preparazione|procedimento)\s*:?$/i,
-  end: /^(?:notes?|nutrition.*|recipe notes?|tips?|video|comments?|leave a (?:comment|reply)|reviews?|related.*|more recipes.*|you (?:may|might) also like.*|did you make this.*|rate this.*|share.*|print.*|newsletter.*|notas?|comentarios|valor nutricional|sobre la firma|archivado en|m[áa]s informaci[óo]n|commentaires|kommentare)\s*:?$/i,
+  end: /^(?:notes?|nutrition.*|recipe notes?|tips?|video|comments?|leave a (?:comment|reply)|reviews?|related.*|more recipes.*|you (?:may|might) also like.*|did you make this.*|rate this.*|share.*|print.*|newsletter.*|notas?|comentarios|valor nutricional|sobre la firma|archivado en|m[áa]s informaci[óo]n|commentaires|kommentare|(?:mis|tus|my) comentarios.*|si tienes dudas.*|s[íi]gue(?:nos)?\b.*|suscr[íi]be.*|inicia sesi[óo]n.*|reg[íi]strate.*|recibe (?:la|nuestra) newsletter.*|puedes seguir.*|subscribe.*|sign up.*|log in.*|follow us.*|abonnez-vous.*|inscrivez-vous.*|abonniere.*)\s*:?$/i,
 };
 const minutesIn = (s) => { const h = /(\d+(?:[.,]\d+)?)\s*(?:h\b|hrs?\b|hours?|horas?|heures?|stunden?)/i.exec(s), m = /(\d+)\s*(?:m\b|mins?\b|minutes?|minutos?|minuten)/i.exec(s); return h || m ? Math.round((h ? +h[1].replace(",", ".") * 60 : 0) + (m ? +m[1] : 0)) : null; };
 const AMOUNT = /^(?:[-*•·▢☐]\s*)?(?:\d|[¼½¾⅓⅔⅛]|a (?:pinch|handful)|una? (?:pizca|puñado))/i;
@@ -78,7 +78,7 @@ function recipeFromText(text) {
     ingredients = ls.filter((l) => AMOUNT.test(l) && !/^\d+\s*[.)]/.test(l) && l.length < 90); const last = ls.lastIndexOf(ingredients.at(-1)); from = ls.indexOf(ingredients[0]);
     if (ingredients.length < 2) return null; steps = ls.slice(last + 1);
   }
-  ingredients = ingredients.map((l) => l.replace(/^[-*•·▢☐]\s*/, "")).filter((l) => l.length < 160 && !/:$/.test(l) && !/^(?:\d+x|us customary|metric|scale|copy)\b/i.test(l));
+  ingredients = ingredients.map((l) => l.replace(/^[-*•·▢☐]\s*/, "")).filter((l) => l.length < (AMOUNT.test(l) ? 400 : 160) && !/:$/.test(l) && !/^(?:\d+x|us customary|metric|scale|copy)\b/i.test(l));
   steps = steps.map((l) => l.replace(/^(?:step\s*|paso\s*)?\d+\s*[.):-]\s*/i, "").trim()).filter((l) => l.length > 8 && !/^(?:step|paso|[ée]tape)\s*\d+$/i.test(l));
   const find = (re) => ls.findIndex((l) => re.test(l)), after = (i) => (i < 0 ? "" : `${ls[i]} ${minutesIn(ls[i]) == null ? ls[i + 1] || "" : ""}`);
   const y = find(/\b(?:serves|servings?|yield|raciones|comensales|para \d+ (?:personas|unidades|piezas|porciones)|personnes|portionen)\b/i), s = y < 0 ? null : firstNumber(ls[y]) ?? firstNumber(ls[y + 1]);
@@ -96,7 +96,7 @@ function recipesFromText(text) {
     for (let i = h - 1; i >= from; i--) { if (raw[i][0] === "\u0001" && name(ls[i])) return i; if (loose < 0 && h - i < 13 && name(ls[i]) && !/[.!?:,;]$/.test(ls[i])) loose = i; }
     return loose < 0 ? h : loose;
   });
-  const out = at.map((i, k) => { const part = ls.slice(i, at[k + 1]), r = recipeFromText(part.filter((l) => l[0] !== "\u0002").join("\n")); return r && { ...r, title: i === heads[k] ? "" : strip(ls[i]).replace(/^\d+\s*[.)]\s*/, ""), image: part.find((l) => l[0] === "\u0002")?.slice(1).trim() || null }; });
+  const out = at.map((i, k) => { const part = ls.slice(i, at[k + 1]), r = recipeFromText(part.filter((l) => l[0] !== "\u0002").join("\n")); return r && { ...r, title: i === heads[k] ? "" : strip(ls[i]).replace(/^\d+\s*[.)]\s*/, ""), image: part.slice(0, part.findIndex((l) => HEAD.steps.test(strip(l))) + 1).find((l) => l[0] === "\u0002")?.slice(1).trim() || null }; });
   const all = apart(out); return all.length > 1 ? all : one();
 }
 // A page can print the same recipe twice, once in the story and once on a card.
