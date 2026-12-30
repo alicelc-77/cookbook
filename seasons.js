@@ -67,7 +67,7 @@ function seasonOf(r, produce, country, month) {
   let score = main.reduce((n, p) => n + judge(p) * 3, 0); const wrong = bad.length > 0;
   for (const l of lines) score += Math.max(-1, Math.min(1, l.reduce((n, p) => n + judge(p), 0)));
   if (!good.length && !bad.length) { // no crop to go by, so the season tags decide
-    const tags = r.tags.season || [], now = ["Winter", "Spring", "Summer", "Autumn"][Math.floor(((month + 1) % 12) / 3)];
+    const tags = tagsOf(r, "season"), now = ["Winter", "Spring", "Summer", "Autumn"][Math.floor(((month + 1) % 12) / 3)];
     score = tags.includes(now) ? 1 : !tags.length || tags.includes("All year") ? 0 : -1;
   }
   return { score, good, bad, fits: score > 0 && !wrong };

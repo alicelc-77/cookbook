@@ -18,7 +18,7 @@ async function open(link) {
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { link = new URL(res.headers.get("location"), u).href; continue; }
     if (res.status === 404 || res.status === 410) throw no(404, "missing");
     if (!res.ok) { // busy sites turn one visit away and answer the next, so it asks once more
-      console.error("import", u.hostname, res.status); await res.body?.cancel().catch(() => {}); if (!again) throw no(502, "refused"); again = false; await new Promise((r) => setTimeout(r, 900)); continue;
+      console.error("import", u.hostname, res.status); await res.body?.cancel().catch(() => {}); if (!again) throw no(502, res.status >= 500 ? "down" : "refused"); again = false; await new Promise((r) => setTimeout(r, 900)); continue;
     }
     if (!/html/.test(res.headers.get("content-type") || "")) throw no(502, "refused");
     const parts = []; let size = 0;

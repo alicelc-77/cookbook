@@ -66,7 +66,7 @@ const LIGHTER = [
 
 // The swaps that fit this recipe, best first. The ones in "picks" are on.
 function lighterWays(r, picks = []) {
-  const vegan = r.tags?.diet?.includes("Vegan"), found = [];
+  const vegan = tagsOf(r, "diet").includes("Vegan"), found = [];
   r.ingredients.forEach((i, n) => {
     if (i.light) return; const name = plain(i.name), w = LIGHTER.find((w) => w.find.test(name) && !(vegan && w.breaks) && (!w.for || w.for(r, i))); if (!w) return;
     const food = foodOf(i.name), g = gramsOf(i) ?? (w.spoon ? 12 * r.serves : null); if (!food || !g) return;
@@ -105,10 +105,10 @@ function dietRecipe(r, need, adds = [], picks = []) {
     const seen = changes.find((c) => c.n === x.n); if (seen) seen.to = qty; else changes.push({ n: x.n, name: x.i.name, unit: x.i.unit, was: x.i.qty, to: qty, why: x.food[2] });
   };
   const per = (x, k) => valuesIn(x.food[1], x.g / r.serves)[k], of = (kind) => rows.filter((x) => x.food[2] === kind).sort((a, b) => per(b, "protein") - per(a, "protein"));
-  const diets = r.tags?.diet || [], meatless = diets.includes("Vegan") || diets.includes("Vegetarian");
+  const diets = tagsOf(r, "diet"), meatless = diets.includes("Vegan") || diets.includes("Vegetarian");
   const main = of("protein").filter((x) => !(meatless && ANIMAL.test(plain(x.i.name))) && per(x, "protein") >= 4 && x.food[1][1] * 9 > x.food[1][3] * 4); // not the fatty ones
   for (const x of main.slice(0, 2)) { const gap = need.protein - now.protein; if (gap > need.protein * 0.08) change(x, Math.min(1.5, 1 + gap / per(x, "protein"))); }
-  const picked = ADD.filter(([n]) => adds.includes(n)), gap = need.protein - now.protein, diet = r.tags?.diet || [], limit = diet.includes("Vegan") ? 0 : diet.includes("Vegetarian") ? 1 : 2, east = r.tags?.theme?.some((t) => ["Asian", "Izakaya"].includes(t)) ? "east" : "west";
+  const picked = ADD.filter(([n]) => adds.includes(n)), gap = need.protein - now.protein, diet = tagsOf(r, "diet"), limit = diet.includes("Vegan") ? 0 : diet.includes("Vegetarian") ? 1 : 2, east = r.tags?.theme?.some((t) => ["Asian", "Izakaya"].includes(t)) ? "east" : "west";
   const have = plain(r.ingredients.map((i) => i.name).join(" ")), sized = ([name, v, most, , , piece]) => { let g = Math.min(most, (Math.max(gap, 6) / v[1]) * 100); g = piece ? Math.max(1, Math.round(g / piece)) * piece : Math.max(30, Math.round(g / 10) * 10); return { name, g, piece, qty: (piece ? g / piece : g) * r.serves, unit: piece ? "" : "g", protein: (v[1] * g) / 100, v }; };
   const options = (gap > need.protein * 0.15 || picked.length ? ADD.filter(([n, , , breaks, where]) => adds.includes(n) || (breaks <= limit && (!where || where === east) && !have.includes(plain(n).replace(/^(?:firm|cooked|tinned) |s$/g, "")))) : []).map(sized);
   const show = [...options.filter((o) => adds.includes(o.name)), ...options.filter((o) => !adds.includes(o.name))].slice(0, 4).map((o) => ({ ...o, on: adds.includes(o.name) }));

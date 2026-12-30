@@ -18,13 +18,8 @@ const WORDS = {
     Spanish: "espan|spanish|paella|arroz|lenteja|tortilla|albondiga|sofrito|escabeche|gazpacho|croqueta|cazuela|importancia",
     Mezze: "hummus|tahini|harissa|falafel|zaatar|shakshuka|baba|tabbouleh|halloumi|berenjenas? rellena",
     Bistro: "french|wellington|en croute|pithivier|blanquette|confit|ratatouille|cassoulet|gratin|quiche|vinaigrette|bourguignon|cazadora|souffle|tarte",
-    Comfort: "stew|guiso|kohl|wurst|roast|soup|sopa|pie|burger",
+    Comfort: "stew|guiso|kohl|wurst|roast|soup|sopa|pies?\\b|burger",
     Picnic: "sandwich|baguette|picnic|wrap",
-  },
-  dish: {
-    Soup: "soup|sopa|crema|minestrone|broth|ramen|stew", Salad: "salad|ensalada", Drink: "cocktail|cocktial|spritz|lemonade|smoothie",
-    Dessert: "(?<!rice )cakes?|tart(?!ar)|cookie|ice cream|tiramisu|brownie|pudding|postre", Basics: "(?:.*(?:sauce|pesto|sofrito|furikake|stock|dressing|seasoning|paste)$)",
-    Starter: "dip|croqueta|tapas|bruschetta", Side: "side|slaw|escabeche|cabbage|cauliflower",
   },
   season: {
     Autumn: "otono|autumn|calabaza|pumpkin|squash|seta|mushroom|polenta", Winter: "winter|invierno|repollo|cabbage|kohl|lentil|lenteja|cassoulet|stew|cebada|lasagn",
@@ -41,24 +36,78 @@ const SIGNS = {
   Bistro: ["puff pastry|shortcrust|hojaldre|pate (?:feuilletee|brisee)", "tarragon|estragon|chervil|herbes de provence", "dijon", "(?:red|white) wine(?! vinegar)|cognac|brandy", "creme fraiche|double cream", "gruyere|comte\\b|roquefort|\\bbrie", "\\bthyme|bay lea", "\\bshallot", "chestnut(?! mushroom)", "\\bcapers|cornichon"],
 };
 const smellsOf = (items) => { const [[k, n], [, next]] = Object.entries(SIGNS).map(([k, l]) => [k, l.filter((x) => new RegExp(`(?:^|[^a-z])(?:${x})`).test(items)).length]).sort((a, b) => b[1] - a[1]); return n >= 2 && n > next ? [k] : []; };
-const ANIMAL = /meat|pork|beef|veal|lamb|chicken|turkey|duck|bacon|ham\b|jamon|chorizo|sausage|wurst|mince|fish|salmon|tuna|cod\b|anchov|shrimp|prawn|squid|clam|mussel|oyster|katsuobushi|bonito|dashi|gelatin|lard|worcestershire|pancetta|guanciale|nduja|ponzu|kimchi/;
-const DAIRY = /egg|milk|butter|cream|cheese|yog|honey|pecorino|parmesan|ricotta|mozzarella|feta|mayonnaise|ghee/;
+const begins = (words) => new RegExp(`(?:^|[^a-z])(?:${words})`), spot = (words, anywhere) => new RegExp(`(?:^|[^a-z])(?:${words})|${anywhere}`);
+// Foods in English, French, Spanish, Italian and German. The second list is also found inside longer words.
+const ANIMAL = spot("hams?\\b|cod\\b|clams?\\b|mince\\b|minced (?:meat|beef|pork|lamb)|lard|goose\\b|liver|crabs?\\b|lobster|scallops?\\b|squid|octopus|steak|sirloin|tenderloin|brisket|ribs?\\b|ribeye|mackerel|sardin|trout|haddock|halibut|sea ?bass|rabbit|venison|salami|salame|pepperoni|mortadella|bresaola|caviar|surimi|seafood|boeuf|porc\\b|veau|agneau|poulet|dinde|canard|jambon|saucisse|viande|poisson|saumon|thon\\b|cabillaud|morue|crevette|gamba|palourde|moules\\b|huitre|ternera|vaca\\b|buey|cerdo|cordero|pollo|pavo\\b|pato\\b|tocino|salchicha|carne|pescado|atun|bacalao|merluza|anchoa|boqueron|langostino|calamar|pulpo|almeja|mejillon|ostra|sobrasada|morcilla|higad|longaniza|butifarra|manzo|maiale|vitello|agnello|tacchino|anatra|salsiccia|pesce|tonno|merluzzo|acciug|gamber|cozze|vongole|polpo|speck|rinder|schwein|kalb|lamm|huhn|hahnchen|pute|ente\\b|schinken|lachs|kabeljau|sardelle|garnele|muschel",
+  "meat(?!less|[- ]free)|pork|beef|veal\\b|lamb\\b|chicken|turkey|duck|bacon|jamon|chorizo|sausage|wurst|fish|fisch|fleisch|salmon|tuna|anchov|anchois|shrimp|prawn|mussel|oyster|katsuobushi|bonito|dashi|gelatin|worcestershire|pancetta|panceta|guanciale|prosciutto|nduja|ponzu|kimchi");
+const DAIRY = spot("eggs?\\b|oeuf|huevo|yema|clara|uov[ao]|eier|ei\\b|eigelb|eiweiss|lait|beurre|fromage|miel\\b|miele|leche|mantequilla|nata\\b|queso|latte\\b|burro\\b|panna\\b|formaggio|milch|sahne|schmand|quark|honig|feta|manchego|gruyere|comte\\b|emmental|camembert|brie\\b|roquefort|gouda|cheddar|halloumi|burrata|mascarpone|skyr|kefir|whey|ghee|requeson",
+  "milk|butter|cream|creme|crema\\b|cheese|kase\\b|yog|honey|pecorino|parmes|parmig|ricott?a|mozzarella|gorgonzola|mayon");
+// Sounds like milk, meat or fish, but comes from a plant.
+const PLANTY = /butternut|butter (?:beans?|lettuce)|cream of tartar|creme de tartre|(?:milk caps?|oyster mushrooms?|setas? (?:de )?ostra)|(?:vegan|vegetarian|veggie|plant[- ]based|peanut|almond|cashew|hazelnut|nut|cocoa|cacao|apple|coconut|oat|soya?|rice)[- ]?(?:butter|milk|cream|yog\w*|cheese|mayon\w*|mince|sausages?|chicken|bacon|stock)|(?:lait|creme|yaourt|beurre) (?:de |d')(?:coco|amande|avoine|soja|riz|cacahuete|cacao)s?|(?:leche|crema|nata|yogur|mantequilla|manteca) (?:de )?(?:coco|avena|almendras?|soja|arroz|cacahuete|cacao)|(?:latte|crema|burro) di (?:cocco|mandorl[ae]|avena|soia|riso|arachidi|cacao)|(?:kokos|hafer|mandel|soja|reis)(?:milch|creme|sahne)|erdnussbutter/g;
+const READABLE = begins("milk|lait|leche|milch|butter|beurre|mantequilla|eggs?\\b|salt|sel\\b|sal\\b|salz|sale\\b|sugar|sucre|azucar|zucker|zucchero|oil|huile|aceite|ol\\b|olivenol|olio|water|eau\\b|agua|wasser|acqua|flour|farine|harina|mehl|farina|garlic|ail\\b|ajo|knoblauch|aglio|onion|oignon|cebolla|zwiebel|cipolla|pepper|poivre|pimienta|pfeffer|pepe\\b|rice|riz\\b|arroz|reis|riso\\b|tomat|pomodor|tofu|soy|carrot|potato|lemon|lime|vinegar");
+const SALTY = begins("onion|oignon|cebolla|zwiebel|cipoll|scallion|shallot|echalot|chalota|leek|poireau|puerro|lauch|garlic|ail\\b|gousses? d.ail|(?:dientes? de )?ajos?\\b|knoblauch|aglio|stock|broth|bouillon|caldo|bruhe|brodo|soy sauce|sauce soja|salsa de soja|sojasauce|miso\\b|fish sauce|mustard|moutarde|mostaza|senf|mushroom|champi[gn]|setas?\\b|pilz|fungh|olives\\b|aceitunas|capers|alcaparra|tomat|pomodor|lentil|lentej|lentill|linsen|chickpea|garbanzo|pois chiche|kichererbs|tofu|spinach|epinard|espinaca|spinat|broccoli|brocoli|cabbage|repollo|bell pepper|poivron|pimiento|paprika|pimenton|cumin|comino|curry|parsley|persil|perejil|petersilie|chives|dill\\b|parmes|parmig|pecorino|feta\\b|gruyere|cheddar|mozzarella|gorgonzola|roquefort|goat.?s? cheese|chevre|queso (?:azul|de cabra)|gochu|sriracha|mayon");
+const HEARTY = begins("pasta|spaghetti|noodle|rice\\b|arroz|riz\\b|potato|patata|kartoffel|beans?\\b|alubia|quinoa|couscous|bulgur|bread|aubergine|eggplant|berenjena|melanzan|courgette|zucchini|calabacin|cauliflower|coliflor|corn\\b|avocado|aguacate|eggs?\\b|huevo|oeuf");
+const SUGARY = begins("(?:\\w+ )?sugar|sucre|cassonade|azucar|zucker|puderzucker|zucchero|honey|miel\\b|honig|maple|syrup|sirop|sirope|chocolat|cacao|cocoa|kakao|cioccolat|condensed milk|leche condensada|dulce de leche|nutella|jam\\b|confiture|mermelada");
+const BAKED = begins("flour|farine|harina|mehl|farina|eggs?\\b|oeuf|huevo|clara|yema|eier|uov[ao]|butter|beurre|mantequilla|burro\\b|cream|creme|nata\\b|sahne|milk|lait|leche|milch|latte\\b|mascarpone|gelatin|vanill|vainilla|vaniglia|cinnamon|cannelle|canela|zimt|almond|amande|almendra|chocolat|cacao|cocoa|apple|pomme|manzana|apfel|pear|poire|berr|fraise|fresa|framboise|frambuesa|banan|platano|peach|peche|melocoton|cherr|cerise|cereza|mango|lemon|citron|limon|zitrone|orange|naranja|oat|avoine|avena");
+const SPIRITS = begins("vodka|gin\\b|rum\\b|rhum|ron\\b|tequila|mezcal|whisk|bourbon|aperol|campari|vermouth|vermut|prosecco|champagne|cava\\b|triple sec|cointreau|umeshu|pisco|cachaca|st.? germain|amaretto|kahlua|sake\\b|beer\\b|cerveza");
+const DISH = {
+  sweet: "madeleine|magdalena|financier|gateau|(?<!(?:rice|fish|crab|potato|corn|cod|salmon|tofu) )cakes?\\b|\\w*cheesecake|cupcake|shortcake|cookie|biscuit|biscotti|brownie|blondie|clafouti|cobbler|crumble|streusel|mousse|ganache|fondant|moelleux|creme (?:brulee|caramel|anglaise|patissiere)|crema (?:catalana|pastelera)|panna cotta|tiramisu|ice[- ]?cream|icecream|sorbet|gelato|helado|semifreddo|parfait|granita|dessert|postre|nachtisch|bizcocho|galletas?\\b|natillas|torrija|churro|bunuelo|turron|polvoron|rosquilla|doughnut|donut|beignet|eclair|chouquette|profiterole|macaron|macaroon|meringue|merengue|pavlova|l.?ile flottante|ile flottante|floating island|cannele|palmier|kouign|far breton|speculoos|gingerbread|pain d.epices|shortbread|sables?\\b|cinnamon (?:roll|bun)|babka|strudel|\\w*kuchen|\\w*torte\\b|crostata|platzchen|stollen|lebkuchen|mochi|dango|halva|baklava|fudge|nougat|marshmallow|(?:banana|zucchini|pumpkin) bread|pan de platano|rice pudding|riz au lait|arroz con leche|milchreis|bread pudding|chia pudding|fruit salad|salade de fruits|macedonia de fruta|compote|compota|carrot cake|energy (?:ball|bite)|flapjack|chocolate truffle",
+  either: "tarts?\\b|tartes?\\b|tartelette|tartas?\\b|tortas?\\b|pies?\\b|puddings?\\b|flans?\\b|muffin|scone|crepe|galette|waffle|gaufre|pancake|pfannkuchen|brioche|souffle|turnover|chausson|empanad|roulade|charlotte|pastel\\b|pudin|trifle|fritter|granola|toast",
+  fruity: "apple|pomme(?! de terre)|manzana|apfel|pear|poire|(?<!sobrasada, queso y )peras?\\b|berr|fraise|fresa|framboise|frambuesa|myrtille|blueberr|strawberr|raspberr|banan|platano|peach|peche|cherr|cerise|cereza|apricot|abricot|plum|prune|lemon|citron|limon|zitrone|orange|chocolat|vanill|caramel|sugar|sucre|nutella|key lime|coconut|pecan|pumpkin pie",
+  salted: "cakes? sale|sale(?:e|s|es)?\\b(?! caramel)|savou?ry|salad[oa]s?\\b|salat[oi]\\b|herzhaft",
+  drink: "cocktail|cocktial|spritz|lemonade|limonad|smoothie|milkshake|lassi|mojito|margarita|negroni|martini|daiquiri|sangria|gluhwein|vin chaud|mulled wine|eggnog|kombucha|horchata|hot chocolate|chocolat chaud|chocolate caliente|(?:.* )?(?:tea|coffee|juice|latte|punch|infusion|zumo)s?$",
+  basics: "(?:pasta|pizza|burger|curry|taco|noodle) (?:sauce|dough|paste|seasoning|buns?)$|pate a |masa (?:de|para) |(?:.*[^a-z])?(?:dough|buns|jam|marmalade|confiture|mermelada|gravy|vinaigrette)$|mermelada|confiture",
+  soup: "soup|sopa|suppe|zuppa|^(?:\\w+ )?cremas? de|veloute|potage|minestrone|broth|ramen|gazpacho|salmorejo|chowder|bisque|laksa|\\bpho\\b|borscht|\\w*suppe\\b",
+  starter: "dips?\\b|hummus|houmous|guacamole|tzatziki|baba gan|croqueta|croquette|tapas|bruschetta|crostini|tartare?\\b|carpaccio|ceviche|spring roll|summer roll|nems?\\b|gougere|deviled egg|blini|rillette|tapenade|cakes? sale|pinchos?\\b|canape",
+  main: "pasta|spaghetti|penne|tagliatelle|linguine|rigatoni|carbonara|bolognes|gnocchi|ravioli|lasagn|lasana|risotto|paella|arroz|fideua|curry|dal\\b|dhal|chil(?:l)?i con carne|burger|pizza|taco|burrito|fajita|enchilada|quesadilla|sandwich|sando\\b|banh mi|wrap|bagel|kebab|gyros|falafel|stew|guiso|ragout|ragu|tagine|tajine|roast (?:chicken|beef|lamb|pork)|gratin|quiche|wellington|cassoulet|blanquette|bourguignon|pot[- ]au[- ]feu|casserole|traybake|meatball|albondiga|schnitzel|noodle|udon|soba|bibimbap|donburi|pad thai|stir[ -]?fr(?:y|ied (?!cabbage|greens))|bowl|omelet|tortilla|frittata|shakshuka|dumpling|gyoza|okonomiyaki|dinner|moussaka|steak|flammkuchen|tarte flambee|pissaladiere",
+  side: "sides?\\b|slaw|coleslaw|escabeche|cabbage|cauliflower|mashed|puree|fries\\b|frites|bravas|wedges|roast(?:ed)? (?:potato|vegetable|carrot|sprout|cauliflower|pumpkin|squash)|pickle|encurtid|marinated egg|garlic bread|greens\\b",
+  bread: "bread|pain\\b|pan (?:de|con|casero|rustico)|brot\\b|\\w+brot\\b|baguette|focaccia|ciabatta|naan|pita\\b|flatbread|cornbread|sourdough|brotchen|bagels?$|challah|pretzel",
+  sauce: "^(?!.* (?:in|with|and|con|en|y|e|al|au|aux|mit|et|und) ).*(?:sauce|salsa|pesto|sofrito|furikake|stock|dressing|seasoning|paste)$",
+  morning: "breakfast|brunch|desayuno|petit[- ]dej|fruhstuck|pancake|waffle|gaufre|granola|muesli|porridge|oats?\\b|oatmeal|french toast|pain perdu|benedict|scrambled|croissant|muffin|scone|chia pudding|huevos rancheros|shakshuka|crepe|smoothie|toast\\b",
+  handy: "sandwich|sando\\b|banh mi|wraps?\\b|bagel|panini|bocadillo|croque",
+};
+// What a dish is, or nothing. A missing tag is easy to add, a wrong one is in the way.
+function dishOf(title, items) {
+  const t = (k) => begins(DISH[k]).test(title), salty = SALTY.test(items) || ANIMAL.test(items.replace(/gelatin\w*/g, "")), sugary = SUGARY.test(items) && BAKED.test(items) && !salty;
+  if (t("sweet") && !t("salted") && !salty) return "Dessert";
+  if (/(?:^|[^a-z])(?:salad|salade|ensalada|insalata|salat)s?(?:[^a-z]|$)|salat\b/.test(title)) return "Salad";
+  if (t("either") && !t("salted") && (items ? sugary : t("fruity"))) return "Dessert";
+  if (t("drink")) return "Drink";
+  if (t("basics")) return "Basics";
+  if (t("sauce")) return "Basics";
+  for (const [k, d] of [["soup", "Soup"], ["starter", "Starter"], ["side", "Side"], ["main", "Main"], ["bread", "Basics"]]) if (t(k) && !(k === "side" && t("main"))) return d;
+  if (!items) return SALTY.test(title) || ANIMAL.test(title) || /verdura|vegetable|legumes|gemuse|milanes/.test(title) ? "Main" : null;
+  if (sugary) return SPIRITS.test(items) && !/(?:^|[^a-z])(?:flour|farine|harina|mehl|butter|beurre|mantequilla)/.test(items) ? "Drink" : "Dessert";
+  return salty ? "Main" : SPIRITS.test(items) ? "Drink" : HEARTY.test(items) && !SUGARY.test(items) ? "Main" : null;
+}
+const lettersOf = (s) => plain(s).replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/’/g, "'");
 function autoTags(r) {
-  const t = { ...r.tags }, title = plain(r.title), items = r.ingredients.map((i) => plain(i.name)).join(", "), time = minutes(r);
+  const t = { ...r.tags }, title = lettersOf(r.title), items = r.ingredients.map((i) => lettersOf(i.name)).join(", ").replace(PLANTY, "plants"), time = minutes(r);
   const none = (g) => !t[g]?.length, match = (g, text) => Object.keys(WORDS[g]).filter((k) => new RegExp(`(^|[^a-z])(${WORDS[g][k]})`).test(text));
-  if (none("theme")) { const by = match("theme", title); t.theme = by.length ? by : smellsOf(items); }
-  if (none("dish")) t.dish = [match("dish", title)[0] || "Main"];
+  if (none("dish")) t.dish = [dishOf(title, items)].filter(Boolean);
+  const is = (...ds) => ds.some((d) => t.dish.includes(d)), word = (k) => begins(DISH[k]).test(title);
+  if (none("theme")) { const by = match("theme", title).filter((k) => k !== "Comfort" || !is("Dessert")); t.theme = by.length || is("Dessert") ? by : smellsOf(items); }
   if (none("season")) { // the word that comes first in the title decides
     const text = `${title}, ${plain(r.main || "")}`, at = (k) => text.search(new RegExp(`(^|[^a-z])(${WORDS.season[k]})`));
     t.season = [match("season", text).sort((a, b) => at(a) - at(b))[0] || "All year"];
   }
   if (none("level") && time != null) { const work = time + r.ingredients.length * 2; t.level = [work <= 25 ? "Very easy" : work <= 75 ? "Easy" : work <= 130 ? "Medium" : "Long"]; }
-  if (none("diet") && items && !t.dish.includes("Drink") && !ANIMAL.test(items)) t.diet = DAIRY.test(items) ? ["Vegetarian"] : ["Vegetarian", "Vegan"];
-  const is = (...ds) => ds.some((d) => t.dish.includes(d));
-  if (none("occasion")) t.occasion = is("Drink", "Starter") ? ["Apéro"] : is("Main", "Soup") ? ["Lunch", "Dinner"] : is("Salad") ? ["Lunch"] : is("Side", "Dessert") ? ["Dinner"] : [];
-  if (is("Main", "Soup") && time != null && time <= 40 && !t.occasion.includes("Weeknight")) t.occasion = [...t.occasion, "Weeknight"];
+  if (none("diet") && READABLE.test(items) && !is("Drink") && !ANIMAL.test(items)) t.diet = DAIRY.test(items) ? ["Vegetarian"] : ["Vegetarian", "Vegan"];
+  const morning = word("morning") && !is("Basics", "Side");
+  if (none("occasion")) t.occasion = morning ? ["Brunch"] : is("Starter") || is("Drink") && (SPIRITS.test(items) || /cocktail|cocktial|spritz|mojito|margarita|negroni|martini|daiquiri|sangria/.test(title)) ? ["Apéro"]
+    : is("Main") && (word("handy") || /pan de molde|pain de mie|sandwich bread|slices? (?:of )?bread/.test(items)) || is("Salad") ? ["Lunch"] : is("Main", "Soup") ? ["Lunch", "Dinner"] : []; // cakes, sides and sauces go with any of them
+  if (!morning && is("Main", "Soup") && time != null && time <= 40 && !t.occasion.includes("Weeknight")) t.occasion = [...t.occasion, "Weeknight"];
   return t;
 }
+
+// Of what was guessed, a recipe only wears what tells it apart: its main tags, and the dish when it isn't a main course.
+// The rest is quiet. It isn't shown as a tag, and the filters, the seasons and the diet still find the recipe by it.
+function quietTags(r) {
+  const all = autoTags(r), own = (g) => r.tags?.[g]?.length, show = {}, quiet = {};
+  for (const g in all) { const plainly = own(g) || g === "theme" ? all[g] : g === "dish" ? all[g].filter((x) => x !== "Main") : []; show[g] = plainly; if (all[g].length && !plainly.length) quiet[g] = all[g]; }
+  return { show, quiet };
+}
+const tagsOf = (r, g) => [...new Set([...(r.tags?.[g] || []), ...(r.quiet?.[g] || [])])];
 
 // The category a new tag belongs to, from its words. What isn't recognised is a kitchen or a mood: a main tag.
 const SORTS = {
@@ -110,8 +159,9 @@ function metricText(text) {
       const [x, unit] = metric(amountOf(a), u, next), y = b && metric(amountOf(b), u, next)[0]; return `${x}${b ? ` to ${y}` : ""} ${unit}${of}`;
     });
 }
+const stepText = (s) => metricText(s).replace(/^([^\p{L}\d]*)(\p{Ll})/u, (_, a, b) => a + b.toUpperCase()); // a step starts with a capital, however it was typed or copied
 function metricRecipe(r) {
-  return { ...r, intro: metricText(r.intro || ""), steps: r.steps.map(metricText), ingredients: r.ingredients.map((i) => { const [qty, unit] = metric(i.qty, i.unit, i.name); return { ...i, qty, unit, prep: metricText(i.prep || "") }; }) };
+  return { ...r, intro: metricText(r.intro || ""), steps: r.steps.map(stepText), ingredients: r.ingredients.map((i) => { const [qty, unit] = metric(i.qty, i.unit, i.name); return { ...i, qty, unit, prep: metricText(i.prep || "") }; }) };
 }
 const showNumber = (q) => { const whole = Math.floor(q + 1e-6), f = Object.keys(FRACTIONS).find((k) => Math.abs(FRACTIONS[k] - (q - whole)) < 0.006); return f ? `${whole || ""}${f}` : String(Math.round(q * 100) / 100); };
 const ingredientLine = (i) => [i.qty == null ? "" : showNumber(i.qty), i.unit, i.name].filter(Boolean).join(" ") + (i.prep ? `, ${i.prep}` : "");
@@ -142,14 +192,14 @@ function edited(base, edit = {}, names = []) {
   if (has("ingredients")) {
     r.ingredients = lines(edit.ingredients).map((x) => readIngredient(x, base.ingredients)).map((i) => (i.tag || !names.length ? i : { ...i, tag: names.find((t) => plain(i.name).includes(plain(t))) || null }));
   }
-  if (has("steps")) r.steps = lines(edit.steps).map((x) => metricText(x.replace(/^\d+[.)]\s+/, "")));
+  if (has("steps")) r.steps = lines(edit.steps).map((x) => stepText(x.replace(/^\d+[.)]\s+/, "")));
   if ((r.steps.length || r.ingredients.length) && !r.serves) r.serves = 2;
   r.changed = Object.keys(edit).length > 0;
   return r;
 }
 
 function recipeTags(r) {
-  return { ...r.tags, ingredient: [...new Set([r.main, ...r.ingredients.map((i) => i.tag)].filter(Boolean))] };
+  return { ...r.tags, ...Object.fromEntries(Object.keys(r.quiet || {}).map((g) => [g, tagsOf(r, g)])), ingredient: [...new Set([r.main, ...r.ingredients.map((i) => i.tag)].filter(Boolean))] };
 }
 
 // Rating and cooked: what is saved in the app, or else what came with the recipe.
@@ -283,4 +333,4 @@ function addUp(recipes) {
   return Object.fromEntries(NUTRIENTS.filter((k) => recipes.length && recipes.every((r) => r.nutrition?.[k] != null)).map((k) => [k, recipes.reduce((n, r) => n + r.nutrition[k], 0)]));
 }
 
-if (typeof module !== "undefined") module.exports = { plain, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesIn, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup };
+if (typeof module !== "undefined") module.exports = { plain, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesIn, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, quietTags, tagsOf, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup };

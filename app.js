@@ -93,6 +93,7 @@ const dress = (g, t) => { if (g !== "theme" && !pickedColour(t)) return null; co
 const FOODS = [...new Set(RECIPES.flatMap((r) => [r.main, ...r.ingredients.map((i) => i.tag)]).filter(Boolean))];
 // Lays what was changed in the app over every recipe. Tags nobody chose are worked out again from the new content.
 const arriving = () => cloud.on && !store.ready; // somebody is signed in and their cookbook is still on its way
+const allowed = (q) => { const t = sorted(q); for (const g in t) t[g] = staying(g, t[g]); return t; }; // under your own names, without the ones you deleted
 const SEED = [...RECIPES]; // the recipes the first cookbook came with. A new account starts without them.
 function applyChanges() {
   const start = arriving() || store.state.app.account?.fresh ? [] : SEED.filter((r) => !store.state.user[r.id]?.binned); if (SEED.some((r) => RECIPES.includes(r) !== start.includes(r))) RECIPES.splice(0, RECIPES.length, ...start, ...RECIPES.filter((r) => r.made));
@@ -102,13 +103,13 @@ function applyChanges() {
   for (const r of RECIPES) {
     r.base ??= metricRecipe(r); const mine = store.state.user[r.id] || {};
     Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image) r.image = mine.image; if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your picture") : "your own notes"; r.by = mine.by; r.of = mine.of;
-    const t = sorted(mine.tags || autoTags(r)); for (const g in GROUPS) t[g] ??= [];
+    const guess = !mine.tags || mine.hints ? quietTags({ ...r, tags: r.base.tags }) : null, t = sorted(mine.tags || guess.show); r.quiet = guess && allowed(guess.quiet); if (mine.tags) for (const g in r.quiet) if (t[g]?.length) delete r.quiet[g]; for (const g in GROUPS) t[g] ??= [];
     if (!mine.tags) for (const [x, g] of Object.entries(homes())) if (x.length > 3 && !t[g].includes(x) && !Object.values(TAGS).flat().includes(x) && plain(r.title).includes(plain(x))) t[g].push(x); // your tags find new recipes by title
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
   }
   for (const r of [...friendsOf(store.state), ...Object.values(visitors)].flatMap(allOf)) { // friends' recipes, under your own tag names
     r.base ??= metricRecipe(r); Object.assign(r, { intro: r.base.intro, steps: r.base.steps, ingredients: r.base.ingredients });
-    const t = sorted(autoTags(r.base)); for (const g in GROUPS) t[g] = staying(g, t[g] || []); t.theme.forEach(colourTag); r.tags = t;
+    const guess = quietTags(r.base), t = sorted(guess.show); r.quiet = allowed(guess.quiet); for (const g in GROUPS) t[g] = staying(g, t[g] || []); t.theme.forEach(colourTag); r.tags = t;
   }
 }
 const GROUPS = { theme: "Main tags", occasion: "Occasion", diet: "Diet", dish: "Dish", level: "Difficulty", season: "Season" };
@@ -126,7 +127,7 @@ function placeTag(t, g, before) {
 // Makes a tag, or with "old" renames, recolours and moves one. Recipes keep the name they were saved with, so the new
 // name is found through "names". A new tag with the name of a deleted one starts empty.
 function saveTag(old, t, g, colour) {
-  if (!old) for (const r of RECIPES.filter((r) => r.hidden?.includes(t))) store.change((s) => setUser(s, r.id, { tags: r.tags }));
+  if (!old) for (const r of RECIPES.filter((r) => r.hidden?.includes(t))) store.change((s) => setUser(s, r.id, keptTags(r.id, r.tags)));
   store.change((s) => {
     const a = s.app.tags || {}, to = (x) => (old && x === old ? t : x); let names = a.names || {};
     if (old && old !== t) names = less({ ...Object.fromEntries(Object.entries(names).map(([k, v]) => [k, to(v)])), [old]: t }, t);
@@ -243,7 +244,7 @@ const addsOf = (r) => store.state.user[r.id]?.adds || [];
 const wishesOf = (r) => { const d = diet(), u = store.state.user[r.id]; return !d.on || u?.plain === true || empty(r) ? [] : u?.eat || [...(EATS[d.eat] ? [d.eat] : []), ...(d.gluten === "free" ? ["Gluten free"] : [])]; };
 function adapted(r) { // with its ingredients swapped for those wishes, as far as the dish allows
   const wants = wishesOf(r); if (!wants.length) return null; const can = wants.filter((k) => !suited(r, [k]).stuck.length), s = suited(r, can); if (!s.rows.length) return null;
-  return { can, rows: s.rows, r: { ...r, ingredients: s.items, nutrition: null, tags: { ...r.tags, diet: [...new Set([...(r.tags.diet || []), ...can, ...(can.includes("Vegan") ? ["Vegetarian"] : [])])] } } };
+  return { can, rows: s.rows, r: { ...r, ingredients: s.items, nutrition: null, tags: { ...r.tags, diet: [...new Set([...tagsOf(r, "diet"), ...can, ...(can.includes("Vegan") ? ["Vegetarian"] : [])])] } } };
 }
 const cooked = (r) => { const n = dieting(); return n && store.state.user[r.id]?.plain !== true ? dietRecipe(adapted(r)?.r || r, n.meal, addsOf(r), store.state.user[r.id]?.lighter || []) : null; };
 const asCooked = (r) => { const d = cooked(r); return d ? { ...r, ingredients: d.items, nutrition: d.now } : adapted(r)?.r || r; };
@@ -638,7 +639,7 @@ function surprise(button) {
 let toastTimer;
 function toast(text, back) { const t = $("#toast"), host = $("#dlg").open ? $("#dlg") : document.body; if (t.parentNode !== host) host.append(t); t.textContent = text; if (back) { const b = document.createElement("button"); b.textContent = back.label; const { label, ...data } = back; Object.assign(b.dataset, data); t.append(b); } t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), back ? 7000 : 2600); }
 // Recipes with a link fill themselves in. /api/import reads the page, and it only runs on the hosted app.
-const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "The site didn't let the app in this time. Try again, or copy the recipe and paste the text.", none: "There is no written recipe on that page.", video: "No recipe could be read from under this video. Save the video to your phone or computer and add it here.", silent: "No recipe could be read from under this video.", reader: "This Just the Recipe link doesn't say which page it came from. Use the link of the original page, or copy the recipe and paste the text.", slow: "This page takes too long to answer. Try again in a moment.", offline: "Cook Book can't be reached. Check your connection and try again.", preview: "Links only work on the online app, not in this preview." };
+const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "The site didn't let the app in this time. Try again, or copy the recipe and paste the text.", none: "There is no written recipe on that page.", video: "No recipe could be read from under this video. Save the video to your phone or computer and add it here.", silent: "No recipe could be read from under this video.", reader: "This Just the Recipe link doesn't say which page it came from. Use the link of the original page, or copy the recipe and paste the text.", down: "This site is not working right now. Try again later, or paste the text of the recipe.", slow: "This site isn't answering right now. Try again later, or paste the text of the recipe.", offline: "Cook Book can't be reached. Check your connection and try again.", preview: "Links only work on the online app, not in this preview." };
 const fetching = { id: null, off: !!window.claude?.use, asked: new Set() };
 const missed = (r) => store.state.user[r.id]?.miss;
 const wants = (r) => { if (r.of) return false; // whoever added it gets it filled in. And never over something you wrote yourself, or under a note that hangs on a step
@@ -794,12 +795,12 @@ async function photoFrom(id, link, asked) {
   for (const rest of asked ? [0, 3000, 8000] : [0]) { // busy sites answer some visits and refuse others
     if (rest) await new Promise((r) => setTimeout(r, rest)); if (gone()) return;
     try { ({ got, why } = await askPage(link)); } catch { got = null; why = "offline"; }
-    if (got?.image || !["refused", "slow", "offline"].includes(why)) break;
+    if (got?.image || !["refused", "slow", "down", "offline"].includes(why)) break;
   }
   if (gone()) return; const r = recipe(id); if (!r || r.link !== link) return void photos.delete(id);
   view.calm = true; try {
   if (got?.image) { photos.delete(id); if (keepPhoto(id, got.image, asked) && asked) toast("Picture added"); }
-  else if (["refused", "slow", "offline"].includes(why)) { mine.on = false; if (asked) toast(why === "offline" ? "Cook Book can't be reached, so there is no picture yet" : `${new URL(link).hostname.replace(/^www\./, "")} didn't let the app in this time`); }
+  else if (["refused", "slow", "down", "offline"].includes(why)) { mine.on = false; if (asked) toast(why === "offline" ? "Cook Book can't be reached, so there is no picture yet" : `${new URL(link).hostname.replace(/^www\./, "")} didn't let the app in this time`); }
   else { photos.delete(id); store.change((s) => setUser(s, id, { nophoto: link })); if (asked) toast("There is no picture on that page"); }
   } finally { view.calm = false; }
   paintShot(id);
@@ -826,8 +827,9 @@ async function followLink(link, old, sure) {
   if (!sure) return keepText(got, old, link); const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title} added`);
 }
 function failDialog(link, old, why) {
-  const id = old ? old.id : "", again = ["refused", "offline", "missing", "slow"].includes(why), at = `data-id="${id}" data-link="${esc(link)}"`, b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" ${at}>${ic ? icon(ic) : ""}${label}</button>`;
-  dialog("No recipe came through", `<div class="failed" role="alert"><img src="${faceSrc()}" alt=""><p>${WHY[why === "video" && !helped ? "silent" : why] || WHY.refused}</p>${old ? "" : "<p>Nothing was added to your recipes.</p>"}</div><div class="again2">${again ? b("relink", "", "Try again", true) : ""}${why === "video" && helped ? b("add", "film", "Add the video", true) + b("paste", "text", "Paste the text") : b("paste", "text", "Paste the text", !again) + b("add", "camera", "From a picture")}</div>`);
+  const id = old ? old.id : "", again = ["refused", "offline", "missing", "slow", "down"].includes(why), at = `data-id="${id}" data-link="${esc(link)}"`, b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" ${at}>${ic ? icon(ic) : ""}${label}</button>`;
+  const the = (t) => plain(t).replace(/[^a-z0-9]+/g, " ").trim().replace(/^(?:the|les?|la|l|un|une|el|los|las|una|der|die|das) /, ""), same = !old && again && RECIPES.find((r) => !empty(r) && the(r.title) === the(nameOf(link)));
+  dialog("No recipe came through", `<div class="failed" role="alert"><img src="${faceSrc()}" alt=""><p>${WHY[why === "video" && !helped ? "silent" : why] || WHY.refused}</p>${old ? "" : same ? "<p>You already have a recipe with this name.</p>" : "<p>Nothing was added to your recipes.</p>"}</div>${same ? `<div class="pick twin"><a class="mini" href="#recipe-${esc(same.id)}" data-act="totwin">${pic(same)}<span>${esc(same.title)}</span>${icon("right")}</a></div>` : ""}<div class="again2">${again ? b("relink", "", "Try again", true) : ""}${why === "video" && helped ? b("add", "film", "Add the video", true) + b("paste", "text", "Paste the text") : b("paste", "text", "Paste the text", !again) + b("add", "camera", "From a picture")}</div>`);
   $("#dlg .again2 .btn").focus();
 }
 // Where a recipe is planned in the seven days from today.
@@ -1003,7 +1005,8 @@ function tagForm(d) {
     <div class="bar tagend">${f.t ? `<button type="button" class="btn light" data-act="deltag" data-id="${f.id}" data-g="${f.from}" data-t="${esc(f.t)}">${icon("trash")}Delete</button>` : ""}<button type="button" class="btn light" data-act="tags" data-id="${f.id}" data-edit="1">Cancel</button><button class="btn">${f.t ? "Save" : "Create tag"}</button></div></form>`);
 }
 const setGone = (list) => store.change((s) => setApp(s, "tags", { gone: list }));
-const setTags = (id, tags) => { if (route()[0] === "edit") { picked[id] = tags; paintTags(id); } else store.change((s) => setUser(s, id, { tags })); tagDialog(id); };
+const keptTags = (id, tags) => { const u = store.state.user[id] || {}; return { tags, ...(!u.tags || u.hints ? { hints: true } : {}) }; }; // tags chosen by hand: the quiet guesses stay behind them
+const setTags = (id, tags) => { if (route()[0] === "edit") { picked[id] = tags; paintTags(id); } else store.change((s) => setUser(s, id, keptTags(id, tags))); tagDialog(id); };
 function nameDialog(book, recipeId) {
   const b = book && booksOf(store.state)[book];
   dialog(b ? "Rename or delete" : "New cookbook", `<form class="bookf" data-book="${esc(book || "")}" data-id="${recipeId || ""}"><input class="field" id="bookname" maxlength="60" autocomplete="off" aria-label="Cookbook name" placeholder="Name" value="${esc(b?.name || "")}"><div class="dlgrow"><button class="btn">${b ? "Save name" : "Create"}</button>${b ? `<button type="button" class="btn light danger" data-act="delbook" data-id="${esc(book)}">Delete cookbook</button>` : ""}</div></form>`);
@@ -1553,7 +1556,7 @@ document.addEventListener("submit", (e) => {
     if (link && !goodLink(link)) return toast("The link should start with https://");
     const was = r.link, shot = shots[r.id]; delete shots[r.id]; const tags = picked[r.id] && tagsNow(r.id); delete picked[r.id]; delete view.typed?.[r.id]; delete view.serves[r.id]; $("#main").innerHTML = "";
     if (isGuest(r.id)) { cloud.editGuest(r.id, { edit: changesOf(r.base, form), unsure: [], ...(shot ? { image: shot, ownphoto: true } : shot === "" ? { image: null, ownphoto: false, nophoto: link } : {}) }); doneEditing(r.id); return toast("Recipe saved for everyone"); }
-    store.change((s) => setUser(s, r.id, { edit: changesOf(r.base, form), unsure: [], ...(tags ? { tags } : {}), ...(shot ? { image: shot, ownphoto: true } : shot === "" ? { image: null, ownphoto: false, nophoto: link } : {}) })); doneEditing(r.id); toast("Recipe saved"); { const now = recipe(r.id); if (now?.link && shot == null && !store.state.user[r.id]?.ownphoto && !wants(now) && !now.of && (now.link !== was || !now.image)) { photos.delete(r.id); void photoFrom(r.id, now.link, true); } }
+    store.change((s) => setUser(s, r.id, { edit: changesOf(r.base, form), unsure: [], ...(tags ? keptTags(r.id, tags) : {}), ...(shot ? { image: shot, ownphoto: true } : shot === "" ? { image: null, ownphoto: false, nophoto: link } : {}) })); doneEditing(r.id); toast("Recipe saved"); { const now = recipe(r.id); if (now?.link && shot == null && !store.state.user[r.id]?.ownphoto && !wants(now) && !now.of && (now.link !== was || !now.image)) { photos.delete(r.id); void photoFrom(r.id, now.link, true); } }
   } else if (f.matches(".tagf")) {
     const text = $("#newtag").value.trim(); if (!text) return $("#newtag").focus();
     const known = sameTag(text), [g, t] = known || [guessGroup(text), cap(text)]; if (!known) saveTag("", t, g, ""); // one that exists already is switched on instead of made twice

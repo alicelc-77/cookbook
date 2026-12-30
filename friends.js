@@ -35,4 +35,4 @@ const guestRecipe = (id) => { for (const f of Object.values(visitors)) { const r
 const findTheirs = (state, query, filters) => friendsOf(state).flatMap((f) => findRecipes(f.recipes, query, filters).map((r) => ({ f, r })));
 // A friend's recipe that was added is a recipe of your own from then on. "by" remembers whose it was.
 const myCopy = (state, f, r) => Object.keys(state.user).find((id) => { const u = state.user[id]; return u.made && !u.binned && u.by?.person === f.id && u.by.recipe === r.id; });
-const copyOf = (f, r, at) => ({ made: true, got: true, at, edit: formOf(r), tags: r.tags, ...(r.image ? { image: r.image } : {}), by: { person: f.id, recipe: r.id, name: f.name, colour: f.colour } });
+const copyOf = (f, r, at) => ({ made: true, got: true, at, edit: formOf(r), tags: r.tags, ...(r.quiet ? { hints: true } : {}), ...(r.image ? { image: r.image } : {}), by: { person: f.id, recipe: r.id, name: f.name, colour: f.colour } });
