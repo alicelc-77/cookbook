@@ -85,7 +85,7 @@ function recipeFromText(text) {
   const title = bare(ls.slice(0, Math.max(from, 0)).find((l) => l.length > 3 && l.length < 90 && !/[.!?]$/.test(l) && !HEAD.end.test(bare(l)) && !/skip|menu|search|subscribe|log ?in|jump to/i.test(l)) || "");
   return ingredients.length || steps.length ? { title, serves: s, prep: minutesIn(after(find(/^prep(?:aration)?(?: time)?\b|^tiempo de preparaci|^pr[eé]paration\s*:?\s*\d|^preparaci[oó]n\s*:?\s*\d/i))), cook: minutesIn(after(find(/^cook(?:ing)?(?: time)?\b|^tiempo de cocci|^cuisson\s*:?\s*\d|^cocci[oó]n\s*:?\s*\d/i))), ingredients, steps, image: null } : null;
 }
-// Some pages and cook book pages hold a few recipes: each has its own ingredients and its own method.
+// Some pages and cookbook pages hold a few recipes: each has its own ingredients and its own method.
 const META = /^(?:dificultad|difficulty|difficult[ée]|tiempo|time|temps|total|para|pour|for|f[üu]r|serves|servings?|makes|yield|raciones|comensales|prep|cook|cuisson|cocci|preparaci|pr[ée]paration|zubereit|foto|photo|image|imagen|by|por|par)\b/i;
 function recipesFromText(text) {
   const raw = String(text).split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l.replace(/^[\u0001\u0002]\s*/, "")), ls = raw.map((l) => l.replace(/^\u0001\s*/, "")), one = () => [recipeFromText(ls.filter((l) => l[0] !== "\u0002").join("\n"))].filter(Boolean);

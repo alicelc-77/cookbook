@@ -144,7 +144,6 @@ begin
     insert into public.homes (host) values (host) returning id into place; insert into public.mates (person, home) values (host, place);
   elsif (select count(*) from public.mates m where m.home = place) >= 6 then raise exception 'this home is full'; end if;
   insert into public.mates (person, home) values (me, place);
-  delete from public.book_people b using public.mates x, public.mates y where x.home = place and y.home = place and b.owner = x.person and b.person = y.person;
   insert into public.docs (owner, part, id, doc) -- what was already planned and on the list comes along
     select h.host, d.part, d.id, d.doc from public.docs d, public.homes h where h.id = place and h.host <> me and d.owner = me and d.part in ('plan', 'list') on conflict do nothing;
   return true;
@@ -200,32 +199,27 @@ create or replace function public.card(who uuid) returns jsonb language sql stab
     'face', (select d.doc ->> 'me' from public.docs d where d.owner = who and d.part = 'app' and d.id = 'profile'))
 $$;
 
--- Who I live with, and every cook book with friends in it that I may see: mine, those of the people at home, and those I was
--- added to.
+-- Who I live with, and every shared cook book I am in: mine, and those I was added to. Cook books are personal, at home too.
 create or replace function public.my_home() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'host', (select h.host from public.homes h join public.mates m on m.home = h.id where m.person = auth.uid()),
     'mates', coalesce((select jsonb_agg(public.card(b.person) order by b.since, b.person) from public.mates a join public.mates b on b.home = a.home where a.person = auth.uid() and b.person <> a.person), '[]'::jsonb),
     'books', coalesce((select jsonb_agg(public.card(x.owner) || jsonb_build_object('owner', x.owner, 'id', x.book, 'people', x.people) order by x.owner, x.book)
       from (select p.owner, p.book, jsonb_agg(public.card(p.person) order by p.person) as people, bool_or(p.person = auth.uid()) as inside from public.book_people p group by 1, 2) x
-      where x.owner = auth.uid() or x.inside or public.lives_with(x.owner, auth.uid())), '[]'::jsonb))
+      where x.owner = auth.uid() or x.inside), '[]'::jsonb))
 $$;
 
--- What a friend has on their cook page besides their own recipes: their cook books (not the ones I am in, those come with my_home),
--- which recipes they saved, and the names and avatars of their friends. "more" holds what is in there but isn't theirs: copies, and
+-- What a friend has on their cook page besides their own recipes: which recipes they saved, and the names and avatars of their friends. Cook books are personal: the ones
+-- they shared with me come with my_home, and "books" stays empty for older versions of the app. "more" holds what is in there but isn't theirs: copies, and
 -- recipes of the people they live with, with this friend's notes and rating where they have them.
 create or replace function public.friend_shelf(friend uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare me uuid := auth.uid(); shown jsonb; saved jsonb; ids text[]; may text[] := public.open_to(friend, auth.uid());
+declare me uuid := auth.uid(); saved jsonb; ids text[]; may text[] := public.open_to(friend, auth.uid());
 begin
   if me is null or not exists (select 1 from public.friends f where f.a = least(me, friend) and f.b = greatest(me, friend)) then raise exception 'not your friend' using errcode = '42501'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'recipes', b.recipes) order by b.id), '[]'::jsonb) into shown from (
-    select d.id, d.doc -> 'name' as name, coalesce((select jsonb_agg(r order by n) from jsonb_array_elements_text(coalesce(d.doc -> 'recipes', '[]'::jsonb)) with ordinality x(r, n) where may is null or r = any (may)), '[]'::jsonb) as recipes
-    from public.docs d where d.owner = friend and d.part = 'books' and not coalesce((d.doc ->> 'deleted')::boolean, false)
-      and not exists (select 1 from public.book_people p where p.owner = friend and p.book = d.id and p.person = me)) b where may is null or b.recipes <> '[]'::jsonb;
   select coalesce(jsonb_agg(d.id order by d.id), '[]'::jsonb) into saved from public.docs d where d.owner = friend and d.part = 'user' and d.doc ->> 'fav' = 'true' and not coalesce((d.doc ->> 'binned')::boolean, false) and (may is null or d.id = any (may));
-  select array(select jsonb_array_elements_text(saved) union select r from jsonb_array_elements(shown) b, jsonb_array_elements_text(b -> 'recipes') r) into ids;
-  return jsonb_build_object('books', shown, 'favs', saved,
+  select array(select jsonb_array_elements_text(saved)) into ids;
+  return jsonb_build_object('books', '[]'::jsonb, 'favs', saved,
     'friends', coalesce((select jsonb_agg(public.card(x.id) || jsonb_build_object('known', x.known) order by x.known desc, x.id) from (
       select y.id, exists (select 1 from public.friends g where g.a = least(me, y.id) and g.b = greatest(me, y.id)) as known
       from (select case when f.a = friend then f.b else f.a end as id from public.friends f where friend in (f.a, f.b)) y where y.id <> me ) x), '[]'::jsonb),
@@ -236,20 +230,20 @@ begin
         and (d.owner = friend and d.doc ? 'by' or d.owner <> me and public.lives_with(friend, d.owner)) order by d.id, d.owner = friend desc) m), '[]'::jsonb));
 end $$;
 
--- What I may read of others: recipes, notes, ratings and cook books of the people I live with, the week and list of our host, cook books
+-- What I may read of others: recipes, notes and ratings of the people I live with, the week and list of our host, cook books
 -- I was added to, and as part "guest" the recipes in shared cook books that belong to neither me nor my home.
 create or replace function public.near_docs(since timestamptz default null) returns table (owner uuid, part text, id text, doc jsonb, changed_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   with me as (select auth.uid() as id),
   home as (select b.person from public.mates a join public.mates b on b.home = a.home, me where a.person = me.id and b.person <> me.id),
   shared as (select p.owner, p.book, array_agg(p.person) as people from public.book_people p group by 1, 2
-    having p.owner = (select id from me) or bool_or(p.person = (select id from me)) or p.owner in (select person from home)),
+    having p.owner = (select id from me) or bool_or(p.person = (select id from me))),
   open as (select s.owner, s.people, d.doc, d.changed_at from shared s join public.docs d on d.owner = s.owner and d.part = 'books' and d.id = s.book where not coalesce((d.doc ->> 'deleted')::boolean, false)),
   all_rows as (
     select d.owner, d.part, d.id, case when public.is_recipe(d.doc) then d.doc - array['fav', 'done', 'eat', 'lighter', 'adds', 'plain', 'note'] else jsonb_strip_nulls(jsonb_build_object('notes', d.doc -> 'notes', 'rating', d.doc -> 'rating')) end as doc, d.changed_at
       from public.docs d where d.owner in (select person from home) and d.part = 'user' and (public.is_recipe(d.doc) or d.doc ?| array['notes', 'rating'])
-    union all select d.owner, d.part, d.id, d.doc - 'with', d.changed_at from public.docs d where d.part = 'books' and (d.owner in (select person from home)
-      or exists (select 1 from public.book_people p, me where p.owner = d.owner and p.book = d.id and p.person = me.id))
+    union all select d.owner, d.part, d.id, d.doc - 'with', d.changed_at from public.docs d where d.part = 'books'
+      and exists (select 1 from public.book_people p, me where p.owner = d.owner and p.book = d.id and p.person = me.id)
     union all select d.owner, d.part, d.id, d.doc, d.changed_at from public.docs d where d.part in ('plan', 'list') and d.owner in (select person from home)
       and d.owner = (select h.host from public.homes h join public.mates m on m.home = h.id, me where m.person = me.id)
     union all select g.owner, 'guest', g.id, g.doc, g.changed_at from (
@@ -261,12 +255,24 @@ language sql stable security definer set search_path = '' as $$
   select r.owner, r.part, r.id, r.doc, r.changed_at from all_rows r where since is null or r.changed_at > since
 $$;
 
--- A change to a recipe, the week or the list of the home. Ratings, notes and favourites can't be reached.
+-- Whether a recipe is in a shared cook book with me in it, as something of the people in it or of who the maker lives with.
+create or replace function public.in_our_book(me uuid, owner_id uuid, recipe text) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from public.docs b where b.part = 'books' and b.doc -> 'recipes' ? recipe and not coalesce((b.doc ->> 'deleted')::boolean, false)
+    and (b.owner = me or exists (select 1 from public.book_people p where p.owner = b.owner and p.book = b.id and p.person = me))
+    and (b.owner = owner_id or public.lives_with(b.owner, owner_id) or exists (select 1 from public.book_people p where p.owner = b.owner and p.book = b.id and p.person = owner_id)))
+$$;
+
+-- A change to a recipe, the week or the list of the home. Ratings, notes and favourites can't be reached. Everybody in a shared cook book
+-- can edit the recipes in it too, but not delete them.
 create or replace function public.near_save(owner_id uuid, in_part text, doc_id text, new_doc jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
 begin
-  if me is null or not public.lives_with(me, owner_id) then raise exception 'not your home' using errcode = '42501'; end if;
+  if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  if not public.lives_with(me, owner_id) then
+    if in_part <> 'user' or owner_id = me or not public.in_our_book(me, owner_id, doc_id) then raise exception 'not your home' using errcode = '42501'; end if;
+    new_doc := (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(new_doc) x(k, v) where k in ('edit', 'tags', 'image', 'ownphoto', 'nophoto', 'unsure'));
+  end if;
   if in_part = 'user' then
     update public.docs d set doc = d.doc || (new_doc - public.private_parts() - 'of') where d.owner = owner_id and d.part = 'user' and d.id = doc_id and public.is_recipe(d.doc);
   elsif in_part in ('plan', 'list') and exists (select 1 from public.homes h join public.mates m on m.home = h.id where m.person = me and h.host = owner_id) then
@@ -275,25 +281,37 @@ begin
 end $$;
 
 -- Cook books that more people can change take what was added and taken out, so that two people at once don't undo each other.
--- The owner may do everything. At home others can rename or delete it too, until friends are in it. Friends add and take out recipes.
+-- Everybody in it has the same rights. Only the lists of ids in 'with' and 'let' are for the maker's own app.
 create or replace function public.edit_book(owner_id uuid, book_id text, patch jsonb, added text[], cut text[]) returns void
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := auth.uid(); may text[]; has_friends boolean := exists (select 1 from public.book_people p where p.owner = owner_id and p.book = book_id);
+declare me uuid := auth.uid(); may text[];
 begin
   if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
-  if me = owner_id then may := array['name', 'with', 'deleted'];
-  elsif public.lives_with(me, owner_id) and not has_friends then may := array['name', 'deleted'];
-  elsif exists (select 1 from public.book_people p where p.owner = owner_id and p.book = book_id and p.person = me) then may := array[]::text[];
+  if me = owner_id then may := array['name', 'with', 'let', 'deleted'];
+  elsif exists (select 1 from public.book_people p where p.owner = owner_id and p.book = book_id and p.person = me) then may := array['name', 'deleted'];
   else raise exception 'not yours to change' using errcode = '42501'; end if;
   update public.docs d set doc = d.doc || coalesce((select jsonb_object_agg(k, v) from jsonb_each(patch) x(k, v) where k = any (may)), '{}'::jsonb)
     || jsonb_build_object('recipes', coalesce((select jsonb_agg(z.r order by z.n) from (
       select r, n from jsonb_array_elements_text(coalesce(d.doc -> 'recipes', '[]'::jsonb)) with ordinality o(r, n) where not r = any (cut)
       union all select a, 100000 + n from unnest(added) with ordinality u(a, n) where not coalesce(d.doc -> 'recipes', '[]'::jsonb) ? a and length(a) <= 200) z), '[]'::jsonb))
     where d.owner = owner_id and d.part = 'books' and d.id = book_id;
-  if me = owner_id and patch ->> 'deleted' = 'true' then delete from public.book_people p where p.owner = me and p.book = book_id; end if;
+  if patch ->> 'deleted' = 'true' then delete from public.book_people p where p.owner = owner_id and p.book = book_id; end if;
 end $$;
 
--- Sets which friends are in one of my cook books.
+-- Lets somebody into a shared cook book, or takes them out. Everybody in it can: with their own friends and who they live with, and to leave themselves.
+create or replace function public.book_access(owner_id uuid, book_id text, who uuid, yes boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null or who = owner_id or me <> owner_id and not exists (select 1 from public.book_people p where p.owner = owner_id and p.book = book_id and p.person = me)
+    then raise exception 'not yours to change' using errcode = '42501'; end if;
+  if not yes then delete from public.book_people p where p.owner = owner_id and p.book = book_id and p.person = who; return; end if;
+  if not public.lives_with(me, who) and not exists (select 1 from public.friends f where f.a = least(me, who) and f.b = greatest(me, who)) then raise exception 'not your friend' using errcode = '42501'; end if;
+  insert into public.book_people (owner, book, person) select owner_id, book_id, who
+    where exists (select 1 from public.docs d where d.owner = owner_id and d.part = 'books' and d.id = book_id and not coalesce((d.doc ->> 'deleted')::boolean, false)) on conflict do nothing;
+end $$;
+
+-- Sets who is in one of my cook books: friends, and whoever I live with.
 create or replace function public.share_book(book_id text, friends_in uuid[]) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
@@ -301,16 +319,14 @@ begin
   if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
   delete from public.book_people p where p.owner = me and p.book = book_id and not p.person = any (friends_in);
   insert into public.book_people (owner, book, person) select me, book_id, f.id from (select case when a = me then b else a end as id from public.friends where me in (a, b)) f
-    where f.id = any (friends_in) and not public.lives_with(me, f.id) and exists (select 1 from public.docs d where d.owner = me and d.part = 'books' and d.id = book_id) on conflict do nothing;
+    where f.id = any (friends_in) and exists (select 1 from public.docs d where d.owner = me and d.part = 'books' and d.id = book_id) on conflict do nothing;
 end $$;
 
--- Everybody keeps the recipes and the cook books of the home, and whoever isn't the host gets a copy of the week and the list.
+-- Everybody keeps the recipes of the home and their own cook books, and whoever isn't the host gets a copy of the week and the list.
 create or replace function public.copy_home(giver uuid, taker uuid) returns void language sql set search_path = '' as $$
   insert into public.docs as t (owner, part, id, doc) select taker, 'user', d.id, d.doc - public.private_parts() from public.docs d
     where d.owner = giver and d.part = 'user' and public.is_recipe(d.doc) and not coalesce((d.doc ->> 'binned')::boolean, false)
-    on conflict (owner, part, id) do update set doc = excluded.doc || t.doc where not public.is_recipe(t.doc);
-  insert into public.docs as t (owner, part, id, doc) select taker, 'books', d.id, d.doc - 'with' from public.docs d
-    where d.owner = giver and d.part = 'books' and not coalesce((d.doc ->> 'deleted')::boolean, false) and not exists (select 1 from public.book_people p where p.owner = giver and p.book = d.id) on conflict do nothing
+    on conflict (owner, part, id) do update set doc = excluded.doc || t.doc where not public.is_recipe(t.doc)
 $$;
 create or replace function public.copy_week(giver uuid, taker uuid) returns void language sql set search_path = '' as $$
   delete from public.docs where owner = taker and part in ('plan', 'list');
@@ -341,7 +357,8 @@ begin
   if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   if (select count(*) from public.handed h where h.sender = me and h.made_at > now() - interval '1 day') + coalesce(array_length(takers, 1), 0) > 60 then raise exception 'too many today'; end if;
-  if what = 'book' and not exists (select 1 from public.docs d where d.owner = me and d.part = 'books' and d.id = item_id) then raise exception 'not yours to send' using errcode = '42501'; end if;
+  if what = 'book' and not exists (select 1 from public.docs d where d.owner = me and d.part = 'books' and d.id = item_id)
+    and not exists (select 1 from public.book_people p where p.book = item_id and p.person = me) then raise exception 'not yours to send' using errcode = '42501'; end if;
   insert into public.handed (sender, taker, kind, item, note)
     select me, f.id, what, item_id, left(trim(coalesce(message, '')), 300) from (select case when a = me then b else a end as id from public.friends where me in (a, b)) f where f.id = any (takers)
     on conflict (sender, taker, kind, item) do update set note = excluded.note, made_at = now();
@@ -369,4 +386,4 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function public.see_invite(uuid), public.awake() to anon, authenticated;
 grant execute on function public.make_invite(text, text, boolean), public.my_link(boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid), public.friend_shelf(uuid),
   public.hand_over(uuid[], text, text, text), public.my_handed(), public.close_handed(uuid),
-  public.my_home(), public.near_docs(timestamptz), public.near_save(uuid, text, text, jsonb), public.edit_book(uuid, text, jsonb, text[], text[]), public.share_book(text, uuid[]), public.leave_home() to authenticated;
+  public.my_home(), public.near_docs(timestamptz), public.near_save(uuid, text, text, jsonb), public.edit_book(uuid, text, jsonb, text[], text[]), public.book_access(uuid, text, uuid, boolean), public.share_book(text, uuid[]), public.leave_home() to authenticated;

@@ -1,4 +1,4 @@
-// Recipes that friends keep in their own cook book. Everything on screen asks friendsOf(), so the server only has to
+// Recipes that friends keep in their own cookbook. Everything on screen asks friendsOf(), so the server only has to
 // fill "theirs" (person id to their recipes) once there are accounts. Until then there is one example friend, who is
 // never written to anyone's saved data and can be removed.
 const theirs = {};
@@ -27,10 +27,10 @@ const EXAMPLE = {
 const friendsOf = (state) => [...Object.entries(peopleOf(state)).filter(([, p]) => !mateIn(p.uid)).map(([id, p]) => ({ id, ...p, recipes: theirs[id] || [] })), ...(state.app.settings?.example === false ? [] : [EXAMPLE])];
 // What friends sent me, for my home page: [{ id, from, kind, item, note, at, r }]. "r" is the recipe, and "closed" stays true once it was put away.
 let handed = [];
-// What else is on a friend's cook page: their cook books, favourites and friends. It is read when somebody opens it. "more" has recipes in there that they got from others.
+// What else is on a friend's cook page: their cookbooks, favourites and friends. It is read when somebody opens it. "more" has recipes in there that they got from others.
 const shelved = {}, onShelf = (p) => (p.example ? EXAMPLE.shelf : shelved[p.uid]), allOf = (f) => { const l = [...f.recipes, ...(onShelf(f)?.more || [])]; return [...l, ...handed.filter((x) => x.r && x.from === f.id && !l.some((r) => r.id === x.r.id)).map((x) => x.r)]; };
-const friendRecipe = (state, id) => { const at = id.indexOf("."), by = (f) => { const r = f && allOf(f).find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; }; return by(friendsOf(state).find((x) => x.id === id.slice(0, at))) || by(visitors[id.slice(0, at)]); };
-// A recipe in a shared cook book that is neither mine nor from my home.
+const friendRecipe = (state, id) => { const at = id.indexOf("."), by = (f) => { const r = f && allOf(f).find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; }; return by(visitors[id.slice(0, at)]) || by(friendsOf(state).find((x) => x.id === id.slice(0, at))); }; // what is in a shared cookbook is the newest
+// A recipe in a shared cookbook that is neither mine nor from my home.
 const guestRecipe = (id) => { for (const f of Object.values(visitors)) { const r = f.recipes.find((x) => x.id === id); if (r) return { f, r }; } return null; };
 const findTheirs = (state, query, filters) => friendsOf(state).flatMap((f) => findRecipes(f.recipes, query, filters).map((r) => ({ f, r })));
 // A friend's recipe that was added is a recipe of your own from then on. "by" remembers whose it was.

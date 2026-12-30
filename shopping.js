@@ -81,10 +81,10 @@ function markLine(state, line, is) { // typed lines are really taken off; the on
 }
 const clearList = (state) => setList(state, Object.fromEntries(Object.keys(state.list).map((k) => [k, { off: true }])));
 
-// Friends and family: state.people holds { name, colour }. A cook book is shared once somebody is in its "with".
+// Friends and family: state.people holds { name, colour }. A cookbook is shared once somebody is in its "with".
 const PEOPLE = ["#b5c9ff", "#ffbc93", "#cdedb3", "#c7b7ef", "#d5ff62", "#d5bec5"];
 const peopleOf = (state) => Object.fromEntries(Object.entries(state.people).filter(([, p]) => !p.off));
-const someone = (state, id) => peopleOf(state)[id] || (typeof visitors === "undefined" ? null : visitors[id]) || null; // also who is in a shared cook book without being a friend
+const someone = (state, id) => peopleOf(state)[id] || (typeof visitors === "undefined" ? null : visitors[id]) || null; // also who is in a shared cookbook without being a friend
 const sharedWith = (state, ids = []) => ids.filter((id) => someone(state, id));
 function setPerson(state, id, patch) { const s = copy(state); s.people[id] = { ...s.people[id], ...patch }; return s; }
 if (typeof module !== "undefined") { const L = require("./logic.js"); Object.assign(globalThis, { plain: L.plain, formatQty: L.formatQty, readIngredient: L.readIngredient, copy: (x) => JSON.parse(JSON.stringify(x)), PRODUCE: require("./produce.js").PRODUCE }); module.exports = { product, shoppingOf, addAmounts, shoppingList, addRecipeToList, addTyped, markLine, clearList, setPerson, sharedWith, ORDER }; }

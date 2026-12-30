@@ -1,16 +1,16 @@
-// People who cook together share a home: recipes, cook books, the week and the shopping list. Everybody keeps their own
-// profile, favourites and diet, and sees the ratings and notes of the others. On the server every recipe and cook book stays with whoever made it. weave()
+// People who cook together share a home: recipes, the week and the shopping list. Everybody keeps their own
+// profile, favourites, cookbooks and diet, and sees the ratings and notes of the others. On the server every recipe and cookbook stays with whoever made it. weave()
 // lays them over each other for the screen, and unweave() finds out where a change belongs. No HTML in here.
 //   at: { me, home: { host, mates: [{ id, name, face }], books: [{ owner, id, name, face, people: [{ id, name, face }] }] },
 //         near: { [their id]: { user, books, plan, list } } }
-const PRIVATE = ["fav", "rating", "done", "eat", "lighter", "adds", "plain", "notes", "note"], VIRTUAL = ["of", "look", "member"];
+const PRIVATE = ["fav", "rating", "done", "eat", "lighter", "adds", "plain", "notes", "note"], VIRTUAL = ["of", "member"];
 const omit = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !keys.includes(k)));
 const only = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
 const sameDoc = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const aRecipe = (u) => !!u && (u.made === true || !!u.edit);
 const goodId = (id) => typeof id === "string" && /^[\w-]{1,80}$/.test(id);
 const goodFace = (f) => (typeof f === "string" && /^[a-z]+(-[a-z]+)?$/.test(f) ? f : "tall-purple");
-// Whose home it is now, and people who are in a cook book I can see without being a friend of mine. cloud.js fills them.
+// Whose home it is now, and people who are in a cookbook I can see without being a friend of mine. cloud.js fills them.
 const atHome = { host: null, mates: [], books: [] }, visitors = {}, ratedBy = {}; // ratedBy: what the people at home gave a recipe, { recipe: [{ uid, rating }] }
 const mateIn = (uid) => (uid ? atHome.mates.find((m) => m.id === uid) || null : null);
 const noHome = () => ({ host: null, mates: [], books: [] });
@@ -41,26 +41,21 @@ function cleanDoc(part, doc) {
 
 function weave(own, { me, home, near }) {
   if (!home.mates.length && !home.books.length) return own;
-  const s = { ...own, user: { ...own.user }, books: { ...own.books } }, mates = home.mates.map((m) => m.id), pid = (uid) => pidOf(own, uid), row = (owner, id) => home.books.find((b) => b.owner === owner && b.id === id);
+  const s = { ...own, user: { ...own.user }, books: { ...own.books } }, mates = home.mates.map((m) => m.id), pid = (uid) => pidOf(own, uid);
   for (const uid of mates) for (const [id, doc] of Object.entries(near[uid]?.user || {})) {
     if (aRecipe(doc) && !aRecipe(s.user[id])) s.user[id] = { ...omit(doc, PRIVATE), ...only(own.user[id], PRIVATE), of: uid };
   }
   for (const uid of mates) for (const [id, doc] of Object.entries(near[uid]?.user || {})) if (doc.notes?.length && s.user[id]) s.user[id] = { ...s.user[id], notes: [...(s.user[id].notes || []), ...doc.notes.map((n) => ({ ...n, by: uid }))] };
-  // My own cook books belong to the home until friends are in them.
-  if (mates.length) for (const [id, b] of Object.entries(own.books)) if (!(b.with || []).some((p) => own.people[p] && !own.people[p].off)) s.books[id] = { ...b, with: [...(b.with || []), ...mates.map(pid)] };
-  for (const uid of mates) for (const [id, b] of Object.entries(near[uid]?.books || {})) if (!own.books[id] || own.books[id].deleted) {
-    const people = row(uid, id)?.people || [];
-    s.books[id] = { ...b, of: uid, look: people.length > 0, with: [uid, ...(people.length ? people.map((p) => p.id) : mates.filter((m) => m !== uid))].map(pid) };
-  }
-  for (const b of home.books) if (b.owner !== me && !mates.includes(b.owner) && near[b.owner]?.books[b.id] && !s.books[b.id]) s.books[b.id] = { ...near[b.owner].books[b.id], of: b.owner, member: true, with: [b.owner, ...b.people.map((p) => p.id).filter((p) => p !== me)].map(pid) };
+  // Cookbooks are personal, at home too. Somebody else's is only here when they shared it with me.
+  for (const b of home.books) if (b.owner !== me && near[b.owner]?.books[b.id] && (!s.books[b.id] || s.books[b.id].deleted)) s.books[b.id] = { ...near[b.owner].books[b.id], of: b.owner, member: true, with: [b.owner, ...b.people.map((p) => p.id).filter((p) => p !== me)].map(pid) };
   if (home.host && home.host !== me) { s.plan = near[home.host]?.plan || {}; s.list = near[home.host]?.list || {}; }
   return s;
 }
 
 // What changed between two woven states: "own" for my part of the server, "far" for documents of the people I live with,
-// and "books" for cook books that more than one person can change, as what was added and taken out.
+// and "books" for cookbooks that more than one person can change, as what was added and taken out.
 function unweave(before, after, own, { me, home }) {
-  const out = { own: [], far: [], books: [] }, mates = home.mates.map((m) => m.id), matePids = mates.map((u) => pidOf(own, u)), hosted = home.host && home.host !== me;
+  const out = { own: [], far: [], books: [] }, hosted = home.host && home.host !== me;
   const mine = (doc) => (doc.notes ? { ...doc, notes: doc.notes.filter((n) => !n.by || n.by === "me") } : doc), put = (part, id, doc) => { if (!sameDoc(own[part][id], doc)) out.own.push([part, id, doc]); };
   for (const part of Object.keys(after)) for (const id of Object.keys(after[part])) {
     const a = after[part][id], b = before[part][id]; if (part === "app" && id === "session" || sameDoc(a, b)) continue;
@@ -70,13 +65,13 @@ function unweave(before, after, own, { me, home }) {
     } else if (part === "user") put(part, id, mine(omit(a, ["of"])));
     else if ((part === "plan" || part === "list") && hosted) out.far.push([home.host, part, id, a]);
     else if (part === "books" && (a.of || own.books[id])) {
-      const people = home.books.find((x) => x.owner === (a.of || me) && x.id === id), doc = omit({ ...a, ...(a.with ? { with: a.with.filter((p) => !matePids.includes(p)) } : {}) }, VIRTUAL);
-      if (!a.of && !mates.length && !people) { put(part, id, doc); continue; }
+      const people = home.books.find((x) => x.owner === (a.of || me) && x.id === id), doc = omit(a, VIRTUAL);
+      if (!a.of && !people) { put(part, id, doc); continue; }
       const was = b?.recipes || [], is = a.recipes || [], patch = {};
       if (a.name !== b?.name) patch.name = a.name; if (!!a.deleted !== !!b?.deleted) patch.deleted = !!a.deleted;
       if (!a.of && !sameDoc(doc.with || [], own.books[id].with || [])) patch.with = doc.with || [];
       out.books.push([a.of || me, id, { patch, add: is.filter((x) => !was.includes(x)), cut: was.filter((x) => !is.includes(x)) }]);
-    } else if (part === "books") put(part, id, omit({ ...a, ...(a.with ? { with: a.with.filter((p) => !matePids.includes(p)) } : {}) }, VIRTUAL));
+    } else if (part === "books") put(part, id, omit(a, VIRTUAL));
     else put(part, id, a);
   }
   return out;

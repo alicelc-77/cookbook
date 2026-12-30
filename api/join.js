@@ -1,5 +1,5 @@
 // The page behind an invitation link. A chat app reads who invites from it for the preview, and a person goes straight on to the app.
-// It looks the invitation up without taking it, and shows nothing but the name of whoever sent it and of the cook book.
+// It looks the invitation up without taking it, and shows nothing but the name of whoever sent it and of the cookbook.
 const { safeName } = require("../invitation.js"), cloud = require("../config.js");
 const e = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
   } catch {} // the app says what is wrong, if anything is
   const who = x && (safeName(x.from) || "a friend"), book = x && safeName(x.book, 60), host = String(req.headers["x-forwarded-host"] || req.headers.host || ""), base = /^[a-z0-9.-]+(:\d+)?$/i.test(host) ? `${/^localhost/.test(host) ? "http" : "https"}://${host}/` : "/";
   const title = !x ? "Cook Book" : x.home ? `Cook together with ${who} in Cook Book` : `Join ${who} in Cook Book`;
-  const text = !x ? "Keep your recipes, plan the week and write the shopping list." : x.home ? "Share your recipes, your week and one shopping list at home." : book ? `Fill the cook book “${book}” together and swap your favourite recipes.` : "Swap recipes, see what your friends are cooking and fill cook books together.";
+  const text = !x ? "Keep your recipes, plan the week and write the shopping list." : x.home ? "Share your recipes, your week and one shopping list at home." : book ? `Fill the cookbook “${book}” together and swap your favourite recipes.` : "Swap recipes, see what your friends are cooking and fill cookbooks together.";
   const to = good ? `/#join-${id}` : "/";
   res.statusCode = 200; res.setHeader("content-type", "text/html; charset=utf-8"); res.setHeader("cache-control", "private, no-store"); res.setHeader("x-robots-tag", "noindex");
   res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(title)}</title><meta name="description" content="${e(text)}">

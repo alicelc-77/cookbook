@@ -1,4 +1,4 @@
-// Real accounts and an online cook book, with Supabase's free plan. It talks to its web addresses directly, without a library.
+// Real accounts and an online cookbook, with Supabase's free plan. It talks to its web addresses directly, without a library.
 // Who may read what is decided by supabase/schema.sql. Without an address in config.js, or in the preview on claude.ai, none of this runs, and store.js and
 // welcome.js do as they did. A change is on the screen at once, waits in this browser until the server has it, and is sent
 // again when the connection comes back.
@@ -45,11 +45,11 @@ const cloud = (() => {
     const newest = rows.reduce((m, r) => Math.max(m, Date.parse(r.changed_at)), 0); if (newest) last = new Date(newest - 5000).toISOString(); // two devices can save at the same moment
     return rows;
   }
-  const later = (key, doc) => (wait[key] ? bookWith(doc, wait[key]) : doc); // with what still has to be added to a cook book
+  const later = (key, doc) => (wait[key] ? bookWith(doc, wait[key]) : doc); // with what still has to be added to a cookbook
   const inTo = (state, rows) => { const s = { ...state }; for (const r of rows) if (Object.hasOwn(s, r.part) && !wait[`${r.part}/${r.id}`]) s[r.part] = { ...s[r.part], [r.id]: r.part === "books" ? later(`+${pass?.id}/${r.id}`, r.doc) : r.doc }; return s; };
   const waiting = (state) => { const s = { ...state }; for (const [k, doc] of Object.entries(wait)) if (!/^[~+]/.test(k)) { const i = k.indexOf("/"), part = k.slice(0, i); if (Object.hasOwn(s, part)) s[part] = { ...s[part], [k.slice(i + 1)]: doc }; } return s; };
   const session = (state, yes) => ({ ...state, app: { ...state.app, session: { in: yes }, ...(yes && !state.app.account ? { account: { fresh: true } } : {}) } });
-  let copying; const copy1 = () => { clearTimeout(copying); const me = pass?.id; copying = setTimeout(() => { if (me && pass?.id === me && store.ready) copies("readwrite", (c) => c.put({ state: own, last, near, guests, nearLast, v: 2, home: { ...atHome } }, me)); }, 800); };
+  let copying; const copy1 = () => { clearTimeout(copying); const me = pass?.id; copying = setTimeout(() => { if (me && pass?.id === me && store.ready) copies("readwrite", (c) => c.put({ state: own, last, near, guests, nearLast, v: 3, home: { ...atHome } }, me)); }, 800); };
   const lay = () => weave(own, { me: pass?.id, home: atHome, near }), open = (state) => { own = state; store.load(lay()); };
   const shape = (h) => JSON.stringify([h.host, h.mates.map((m) => m.id), h.books.map((b) => [b.owner, b.id, b.people.map((p) => p.id)])]);
   const list = (x) => (Array.isArray(x) ? x : []), human = (m) => ({ id: String(m.id), name: String(m.name || "A friend").slice(0, 40), face: goodFace(m.face) });
@@ -65,14 +65,14 @@ const cloud = (() => {
     let any = was !== JSON.stringify(atHome);
     for (const r of rows) {
       if (!["user", "books", "plan", "list", "guest"].includes(r.part) || !["plan", "list"].includes(r.part) && !goodId(r.id)) continue;
-      if (r.part === "guest") { if (!sameDoc(guests[r.owner]?.[r.id], r.doc)) { guests[r.owner] = { ...guests[r.owner], [r.id]: r.doc }; any = true; } continue; }
+      if (r.part === "guest") { const kept = wait[`~${r.owner}/user/${r.id}`]; if (kept) r.doc = { ...r.doc, ...kept }; if (!sameDoc(guests[r.owner]?.[r.id], r.doc)) { guests[r.owner] = { ...guests[r.owner], [r.id]: r.doc }; any = true; } continue; }
       let doc = cleanDoc(r.part, r.doc); const kept = wait[`~${r.owner}/${r.part}/${r.id}`]; if (!doc) continue;
       if (kept) doc = r.part === "user" ? { ...doc, ...kept } : kept; if (r.part === "books") doc = later(`+${r.owner}/${r.id}`, doc);
       const at = (near[r.owner] ??= nearOne()); if (!sameDoc(at[r.part][r.id], doc)) { at[r.part] = { ...at[r.part], [r.id]: doc }; any = true; }
     }
     if (any) seat(); return any;
   }
-  // Who else is in the cook books I can see, with their recipes. Someone I don't know goes under the name of whose cook book it is.
+  // Who else is in the cookbooks I can see, with their recipes. Someone I don't know goes under the name of whose cookbook it is.
   function seat() {
     for (const k in visitors) delete visitors[k]; for (const k in ratedBy) delete ratedBy[k]; for (const m of atHome.mates) for (const [id, d] of Object.entries(near[m.id]?.user || {})) if (d.rating) (ratedBy[id] ??= []).push({ uid: m.id, rating: d.rating }); const me = pass?.id, known = new Map(atHome.books.flatMap((b) => [[b.owner, b], ...b.people.map((p) => [p.id, p])])); known.delete(me);
     const sit = (uid) => { const id = pidOf(own, uid), p = known.get(uid); return (visitors[id] ??= { ...own.people[id], id, uid, name: own.people[id]?.name || p.name, face: p.face, colour: own.people[id]?.colour || PEOPLE[[...uid].reduce((n, c) => n + c.charCodeAt(0), 0) % PEOPLE.length], recipes: [] }); };
@@ -87,14 +87,28 @@ const cloud = (() => {
     const next = inTo(own, rows.filter((r) => JSON.stringify(own[r.part]?.[r.id]) !== JSON.stringify(r.doc))), mine = Object.keys(next).some((p) => next[p] !== own[p]);
     if (news || mine) { own = next; store.state = lay(); store.onchange(true); } copy1(); if (atHome.mates.some((m) => !Object.values(own.people).some((p) => p.uid === m.id && !p.off)) && Date.now() - met > 3000) await friends(true); else await settle();
   }
-  // The friends in my cook books, as the server should know them. Someone who was invited is let in as soon as they have joined.
-  async function settle() {
-    if (!pass || Object.keys(wait).length) return; let any = false;
+  // The people in my cookbooks. I change them in "with", and the others in a shared cookbook change them on the server. "let" is who was in it
+  // the last time both agreed, so it tells who was added or taken out on which side. Someone I invited is let in as soon as they have joined.
+  async function settle(sure) {
+    if (!pass || Object.keys(wait).length) return; let any = false; const uidOf = (p) => { const x = own.people[p] || visitors[p]; return x && !x.off ? x.uid : null; }, asked = [];
     for (const [id, b] of Object.entries(own.books)) {
-      const want = b.deleted ? [] : [...new Set((b.with || []).map((p) => own.people[p]).filter((p) => p?.uid && !p.off && !mateIn(p.uid)).map((p) => p.uid))].sort(), have = (atHome.books.find((x) => x.owner === pass.id && x.id === id)?.people || []).map((p) => p.id).sort(), key = `${want} ${have}`;
-      if (String(want) === String(have) || tried[id] === key) continue; tried[id] = key; await rpc("share_book", { book_id: id, friends_in: want }); any = true;
+      const have = (atHome.books.find((x) => x.owner === pass.id && x.id === id)?.people || []).map((p) => p.id).sort(); let people = b.deleted ? [] : b.with || [];
+      const mineNow = () => [...new Set(people.map(uidOf).filter(Boolean))].sort(), base = b.let || mineNow().filter((x) => have.includes(x));
+      if (!b.deleted) {
+        const came = have.filter((x) => !base.includes(x) && !mineNow().includes(x)), left = base.filter((x) => !have.includes(x) && mineNow().includes(x));
+        if (left.length && !sure) { if (await around()) { store.state = lay(); store.onchange(true); } return settle(true); } // only with fresh news is somebody taken off
+        if (came.length || left.length) people = [...people.filter((p) => !left.includes(uidOf(p))), ...came.map((x) => pidOf(own, x))];
+      }
+      const want = mineNow(), key = `${want} ${have}`;
+      if (String(want) !== String(have) && tried[id] !== key) { tried[id] = key; await rpc("share_book", { book_id: id, friends_in: want }); any = true; asked.push(id); }
+      else if (String(want) === String(have)) { delete tried[id]; note1(id, people, have); }
     }
-    if (any && await around()) { store.state = lay(); store.onchange(true); copy1(); }
+    if (any) { await around(); for (const id of asked) if (own.books[id]) note1(id, own.books[id].with || [], (atHome.books.find((x) => x.owner === pass?.id && x.id === id)?.people || []).map((p) => p.id).sort()); store.state = lay(); store.onchange(true); copy1(); }
+    if (Object.keys(wait).length) { store.state = lay(); store.onchange(true); keepWait(); copy1(); clearTimeout(timer); timer = setTimeout(flush, 250); }
+  }
+  function note1(id, people, have) {
+    const b = own.books[id], patch = {}; if (b.deleted) return; if (!sameDoc(b.with || [], people)) patch.with = people; if (!sameDoc(b.let || [], have)) patch.let = have; if (!Object.keys(patch).length) return;
+    const op = { patch, add: [], cut: [] }; own = { ...own, books: { ...own.books, [id]: bookWith(b, op) } }; const k = `+${pass.id}/${id}`; wait[k] = opsTogether(wait[k], op);
   }
   // Puts what still has to be sent over the copy of an earlier visit.
   function replay() {
@@ -103,10 +117,10 @@ const cloud = (() => {
       const at = near[who]; if (!at) continue; if (k[0] === "+") { if (at.books[a]) at.books = { ...at.books, [a]: bookWith(at.books[a], x) }; } else if (at[a]) at[a] = { ...at[a], [id]: a === "user" ? { ...at.user[id], ...x } : x };
     }
   }
-  // Opens the cook book of whoever is signed in. Never with half of it: a change to what isn't there yet would replace it.
+  // Opens the cookbook of whoever is signed in. Never with half of it: a change to what isn't there yet would replace it.
   async function enter(patient) {
     wait = read(`${KEY}:${pass.id}`) || {}; last = ""; const kept = await copies("readonly", (c) => c.get(pass.id));
-    if (kept?.state) { last = kept.last || ""; near = kept.near || {}; guests = kept.guests || {}; nearLast = (kept.v === 2 && kept.nearLast) || ""; setHome(kept.home); own = session(waiting({ ...emptyState(), ...kept.state }), true); replay(); seat(); open(own); catchUp().catch(() => {}); }
+    if (kept?.state) { last = kept.last || ""; near = kept.near || {}; guests = kept.guests || {}; nearLast = (kept.v === 3 && kept.nearLast) || ""; setHome(kept.home); own = session(waiting({ ...emptyState(), ...kept.state }), true); replay(); seat(); open(own); catchUp().catch(() => {}); }
     else for (let ms = 2000; ; ms = Math.min(ms * 2, 30000)) {
       try { setHome(null); near = {}; guests = {}; nearLast = ""; const rows = await pull(); own = session(waiting(inTo(emptyState(), rows)), true); await around(); open(own); copy1(); break; }
       catch (e) { if (!patient || e.code === "signin") throw e; cloud.late(); await nap(ms); }
@@ -124,9 +138,16 @@ const cloud = (() => {
     }
     own = now; store.state = lay(); if (todo.own.length + todo.far.length + todo.books.length) { keepWait(); copy1(); clearTimeout(timer); timer = setTimeout(flush, 250); }
   }
+  // A recipe of somebody else in a shared cookbook, changed by me.
+  function editGuest(id, doc) {
+    const uid = Object.keys(guests).find((u) => guests[u][id]); if (!pass || !uid) return; const k = `~${uid}/user/${id}`;
+    guests[uid] = { ...guests[uid], [id]: { ...guests[uid][id], ...doc } }; wait[k] = { ...wait[k], ...doc }; keepWait(); seat(); store.state = lay(); store.onchange(true); copy1(); clearTimeout(timer); timer = setTimeout(flush, 250);
+  }
+  // Lets somebody into a cookbook that was shared with me, or takes them out, me too.
+  async function access(owner, book, who, yes) { await flush(); await rpc("book_access", { owner_id: owner, book_id: book, who, yes }); await around(); store.state = lay(); store.onchange(true); copy1(); }
   const keepWait = () => put(`${KEY}:${pass.id}`, Object.keys(wait).length ? wait : null);
   const post = (some) => mine("/rest/v1/docs?on_conflict=owner,part,id", { headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: some.map(([k, doc]) => ({ owner: pass.id, part: k.slice(0, k.indexOf("/")), id: k.slice(k.indexOf("/") + 1), doc })) });
-  // One change to something of somebody else, or to a cook book that others change too.
+  // One change to something of somebody else, or to a cookbook that others change too.
   const pass1 = (k, x) => { const [who, a, ...rest] = k.slice(1).split("/"), b = rest.join("/"); return k[0] === "+" ? rpc("edit_book", { owner_id: who, book_id: a, patch: x.patch, added: x.add, cut: x.cut }) : rpc("near_save", { owner_id: who, in_part: a, doc_id: b, new_doc: x }); };
   function flush() { return (sending ??= send().finally(() => { sending = null; })); }
   async function send() {
@@ -190,7 +211,7 @@ const cloud = (() => {
       live: true, codes: false, resets: !!CLOUD.resets,
       async signUp(email, password) {
         const x = await ask("/auth/v1/signup", { body: { email, password } }).catch((e) => { throw why(e); }); if (!x?.access_token) throw no("confirm");
-        keepPass(x); const n = email.split(/[@+._\d-]/)[0].slice(0, 24), old = store.saved(account.id(email)); // a cook book made in this browser before there were accounts comes along
+        keepPass(x); const n = email.split(/[@+._\d-]/)[0].slice(0, 24), old = store.saved(account.id(email)); // a cookbook made in this browser before there were accounts comes along
         open(session(emptyState(), true)); store.change((s) => { const b = old && Object.values(old.user || {}).length ? { ...s, ...old, app: { ...old.app, session: { in: true } } } : s; return setApp(setApp(setApp(b, "account", { fresh: true }), "settings", { example: false }), "profile", { ...(b.app.profile?.me ? {} : { me: anyFace() }), ...(b.app.profile?.name || !n ? {} : { name: n[0].toUpperCase() + n.slice(1) }) }); });
         await Promise.race([flush(), nap(8000)]); await guest();
       },
@@ -221,5 +242,5 @@ const cloud = (() => {
     setInterval(() => { if (pass && store.ready && !document.hidden && (atHome.mates.length || atHome.books.length) && Date.now() - pulled > 2e4) catchUp().catch(() => {}); }, 25000); // someone at home may be cooking too
     addEventListener("storage", (e) => { if (e.key === KEY && read(KEY)?.id !== pass?.id) location.reload(); else if (e.key === KEY) pass = read(KEY); }); // signed in or out in another tab
   }
-  return { on, out, take, part, near: () => catchUp(), late() {}, recipes: () => [], shelf: (uid) => rpc("friend_shelf", { friend: uid }), hand: async (to, what, item, message) => { await flush(); return rpc("hand_over", { takers: to, what, item_id: item, message }); }, unhand: (id) => rpc("close_handed", { which: id }), drop: (uid) => rpc("drop_friend", { friend: uid }), who: () => pass?.id };
+  return { on, out, take, part, editGuest, access, near: () => catchUp(), late() {}, recipes: () => [], shelf: (uid) => rpc("friend_shelf", { friend: uid }), hand: async (to, what, item, message) => { await flush(); return rpc("hand_over", { takers: to, what, item_id: item, message }); }, unhand: (id) => rpc("close_handed", { which: id }), drop: (uid) => rpc("drop_friend", { friend: uid }), who: () => pass?.id };
 })();

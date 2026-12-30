@@ -1,4 +1,4 @@
-// Saves ratings, notes, cook books, settings and the week plan. Uses the page's own database when it is
+// Saves ratings, notes, cookbooks, settings and the week plan. Uses the page's own database when it is
 // there (one collection per part of the state, one document per recipe, day or book), and this browser otherwise.
 const store = {
   state: emptyState(), db: null, book: "", made: {}, ready: false, queue: [], writes: 0, chain: Promise.resolve(),
@@ -31,7 +31,7 @@ const store = {
     if (waiting.length) store.change((s) => waiting.reduce((x, fn) => fn(x), s));
     else store.onchange();
   },
-  // Until there are real accounts, whoever signs up gets a cook book of their own in this browser, apart from the first one.
+  // Until there are real accounts, whoever signs up gets a cookbook of their own in this browser, apart from the first one.
   key: (book = store.book) => (book ? `cookbook:${book}` : "cookbook"),
   saved(book) { if (book && store.made[book]) return store.made[book]; try { return JSON.parse(localStorage.getItem(store.key(book))); } catch { return null; } },
   begin(book, name) { store.book = book; store.keep(); store.state = emptyState(); store.change((s) => setApp(setApp(setApp(setApp(s, "session", { in: false }), "account", { fresh: true }), "settings", { example: false }), "profile", { me: anyFace(), ...(name ? { name } : {}) })); },

@@ -1,4 +1,4 @@
-// Recipes from pictures: a page of a cook book, a package, a screenshot. The text is read on the phone or computer
+// Recipes from pictures: a page of a cookbook, a package, a screenshot. The text is read on the phone or computer
 // itself by Tesseract (vendor/ocr), so it needs no account and no picture leaves the device. The files, about 11 MB,
 // load from this site the first time somebody picks a picture. It reads print. What it can't read, such as
 // handwriting, goes to api/page.js when the server has a key for that.
