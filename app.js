@@ -481,7 +481,7 @@ const pages = {
       <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(L.t(r.title))}</h1>
       <p class="by2">${toFriend(f, "whom", `<b>${esc(f.name)}</b>`)}${f.example ? "<span>Example</span>" : r.link ? `<span>from ${site(r)}</span>` : ""}</p>${r.intro ? `<p class="intro">${esc(L.t(r.intro))}</p>` : ""}
       <ul class="facts">${facts.map(([b, l]) => `<li><b>${b}</b>${l}</li>`).join("")}${said.length ? `<li><a href="#theirs-${esc(id)}" data-act="totheirnotes"><b>${said.length}</b>${said.length === 1 ? "note" : "notes"}</a></li>` : ""}</ul>
-      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "plus")}<span>${mine ? "Open your copy" : "Add to my recipes"}</span></button>${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${dots3(key)}</div>
+      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "bookmark")}<span>${mine ? "Open your copy" : "Save to a cookbook"}</span></button>${mine ? `<button class="round" data-act="savein" data-id="${esc(mine)}" aria-label="Choose cookbooks" title="Choose cookbooks">${icon("bookmark")}</button>` : ""}${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${dots3(key)}</div>
       ${r.stars ? `<div class="rate"><span>${esc(f.name)}'s rating</span><div class="stars still" role="img" aria-label="${r.stars} out of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= r.stars ? "full" : ""}">${icon("star")}</i>`).join("")}</div></div>` : ""}
       <div class="kind">${["occasion", "diet", "dish", "level", "season"].flatMap((g) => r.tags[g].map((t) => `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`)).join("")}</div></div>${pic(r)}</div>
       ${L.bar(key)}<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${esc(key)}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${esc(key)}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(r, n).map((i) => `<li class="${L.cls}">${ingLine(L.ing(i))}</li>`).join("")}</ul></section>
@@ -1333,9 +1333,9 @@ const acts = {
     const x = friendRecipe(store.state, d.id), had = myCopy(store.state, x.f, x.r); if (had) return go(`#recipe-${had}`);
     const twin = !d.sure && twinOf(x.r, x.r.link); if (twin) return twinDialog(twin, () => { $("#dlg").close(); acts.keep({ id: d.id, sure: true }); });
     const find = () => $(`[data-act="keep"][data-id="${CSS.escape(d.id)}"]`), top = find().getBoundingClientRect().top;
-    store.change((s) => setUser(s, `r${newId()}`, copyOf(x.f, x.r, new Date().toISOString())));
+    const id = `r${newId()}`; store.change((s) => setUser(s, id, copyOf(x.f, x.r, new Date().toISOString())));
     const b = find(); if (b) scrollBy({ top: b.getBoundingClientRect().top - top, behavior: "instant" }); // your copy appears above, the card stays under the finger
-    b?.classList.add("pop"); b?.focus({ preventScroll: true }); toast("Added to your recipes");
+    b?.classList.add("pop"); b?.focus({ preventScroll: true }); if (route()[0] === "theirs") saveDialog(id); else toast("Added to your recipes", { act: "savein", label: "Choose cookbook", id });
   },
   allmine() { const i = $("#fillq"), n = document.querySelectorAll("#fills section:not(.fr) .mini").length; view.allMine = i.value; $("#fills").innerHTML = fills(i.dataset.book, i.value); document.querySelectorAll("#fills section:not(.fr) .mini")[n]?.focus({ preventScroll: true }); },
   theirsinbook(d) {

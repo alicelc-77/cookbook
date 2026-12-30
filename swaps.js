@@ -4,7 +4,7 @@ const EATS = { Vegetarian: 1, Vegan: 2, "Gluten free": 3 };
 const inText = (r, re) => re.test(plain(`${r.title} ${r.steps.join(" ")}`)), itemsText = (r) => plain(r.ingredients.map((i) => i.name).join(" "));
 const perPlate = (r, i) => (gramsOf(i) || 0) / (r.serves || 2);
 const TOFU = [160, 17, 4, 9, 1], CHEESY = [280, 1, 20, 22, 0], OYSTERS = [43, 3.3, 6, 0.4, 2];
-const firstName = (i) => i.name.split(",")[0].replace(/ or .*$/, "");
+const firstName = (i) => { const n = bareName(i.name.split(",")[0].replace(/ or .*$/, "")); return inEnglish(n) === lettersOf(n) || /^(?:pasta|noodle)$/.test(whatIs(n)?.en) ? n : whatIs(n)?.en || n; }; // "pan de molde" becomes gluten-free bread
 const same = (word) => (i) => `${word} ${firstName(i)}`;
 // for: who can't have it (1 vegetarian and vegan, 2 vegan only, 3 gluten free) | find | to: the new name | how: what changes in the pan
 // x: how much of the old weight, weigh: count it in grams from now on, v: values for 100 g, not: when the swap would spoil the dish
@@ -68,13 +68,17 @@ const SWAPS = [
   { for: 3, find: /spaghetti|pasta\b|macarron|lasagn|penne|bucatini|tagliatelle|linguine|rigatoni|orzo|fideo|\bpates\b|noodle/, free: /gluten|rice|glass|curry|chil|tomato|miso|harissa/, to: (i) => `gluten-free ${firstName(i).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`, how: "Taste it 2 minutes before the packet says and keep a cup of the cooking water, which binds the sauce." },
   { for: 3, find: /\bflour\b|\bharina\b|\bfarine\b/, free: /rice|corn|chickpea|almond|gluten|buckwheat|tapioca|potato/, to: "gluten-free flour mix", how: "Let a batter rest for 10 minutes before you use it.", not: (r, i) => (inText(r, /dumpling|gyoza|wonton|knead/) && perPlate(r, i) > 40 ? "makes the dough, which only stretches because of the gluten" : "") },
   { for: 3, find: /\boats?\b|\bavena\b|avoine/, free: /gluten/, to: "gluten-free oats", how: "Plain oats are often milled together with wheat." },
-  { for: 3, find: /\bbeer\b|cerveza|\bbiere\b/, free: /gluten/, to: "gluten-free beer", how: "" },
+  { for: 3, find: /(?<!ginger )\bbeer\b|cerveza|\bbiere\b/, free: /gluten/, to: "gluten-free beer", how: "" },
   { for: 3, find: /seitan/, to: "extra firm tofu", x: 1, v: TOFU, how: "" },
   { for: 3, find: /sausage|wurst|butifarra|merguez/, free: /gluten/, to: same("gluten-free"), how: "Some have breadcrumbs in them, so read the label." },
 ];
 const breaksFor = (w, wants) => (w.for === 1 ? wants.has("Vegetarian") || wants.has("Vegan") : w.for === 2 ? wants.has("Vegan") : wants.has("Gluten free"));
 const meatless = (t) => /stock|broth|\bcaldo\b|bouillon/.test(t) && SWAPS[0].free.test(t); // "vegetable or chicken stock" already says how
-const swapFor = (name, wants) => { const t = lettersOf(name); if (!wants.has("Gluten free") && meatless(t)) return undefined; return SWAPS.find((w) => breaksFor(w, wants) && w.find.test(t) && !w.free?.test(t)); };
+const swapFor = (name, wants) => {
+  const t = lettersOf(name), en = inEnglish(name, true); if (!wants.has("Gluten free") && (meatless(t) || meatless(en))) return undefined;
+  const plants = !naturesOf(name).size && foodsIn(name).length > 0; // "butter beans" and "oyster mushrooms" only sound like something else
+  return SWAPS.find((w) => breaksFor(w, wants) && (w.find.test(t) || w.find.test(en)) && !w.free?.test(t) && !w.free?.test(en) && !(plants && w.for < 3 && !w.soft && !/pastry|shortcrust/.test(en)));
+};
 // What an egg does in the dish decides what can take its place.
 function eggSwap(r, i) {
   const each = (i.qty || 1) / (r.serves || 2), text = plain(r.steps.join(" ")), sweet = r.tags?.dish?.includes("Dessert");
@@ -113,8 +117,9 @@ function trusted(i, said, wants) {
 }
 // Meat, fish, egg or milk that has no swap here, in any of the languages: never call that vegetarian or vegan.
 function leftOver(i, wants) {
-  const t = lettersOf(i.name).replace(PLANTY, "plants"), veg = wants.has("Vegetarian") || wants.has("Vegan"); if (!veg || meatless(t) || /vegan|vegetari|vegetal/.test(t)) return "";
-  return ANIMAL.test(t) && !/kimchi|ponzu|kombu|\b(?:mushroom|soy|soja)\b/.test(t) || wants.has("Vegan") && DAIRY.test(t) && !/\b(?:soy|soja)\b/.test(t) ? "has no good swap here" : "";
+  const t = lettersOf(i.name), veg = wants.has("Vegetarian") || wants.has("Vegan"), kinds = naturesOf(i.name); if (!veg || !kinds.size || meatless(t) || meatless(inEnglish(i.name, true)) || /vegan|vegetari|vegetal/.test(t)) return "";
+  if (i.name.split(/ \/ | or | o | ou | oder | oppure /).some((x) => x !== i.name && foodsIn(x).length && !naturesOf(x).size)) return ""; // it already names one that fits
+  return kinds.has("meat") || kinds.has("fish") && !/kimchi|ponzu|kombu|\b(?:mushroom|soy|soja)\b/.test(t) || wants.has("Vegan") ? "has no good swap here" : "";
 }
 const swappedName = (i, wants) => i.name.split(",")[0].split(/ or /).find((x) => swapFor(x, wants)) || firstName(i);
 // The recipe for these wishes: the new list, what was swapped and what can't be. Same swaps for two ingredients share one line.

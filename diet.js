@@ -7,7 +7,7 @@ const FOOD = [
   ["pork belly|bacon|panceta", [518, 9, 0, 53, 0], "protein"], ["cooked pork|cooked chicken", [220, 27, 0, 12, 0], "protein"], ["whole chicken", [180, 19, 0, 11, 0], "protein", 900], ["chicken breast|pechuga|turkey|pavo", [120, 22, 0, 3, 0], "protein", 170], ["chicken(?! stock)(?! or vegetable stock)|pollo(?!.*caldo)|poulet", [180, 19, 0, 11, 0], "protein", 120],
   ["\\bmince\\b|minced (?:meat|beef|pork|lamb|veal|chicken|turkey)|ground (?:pork|beef|meat|lamb|turkey|chicken)|carne picada|viande hachee|hackfleisch|carne macinata", [235, 18, 0, 18, 0], "protein"], ["chorizo|sausage|salchicha|wurst|saucisse", [330, 17, 3, 28, 0], "protein", 80], ["pork|beef|veal|lamb(?!'s)|cerdo|ternera|cordero|boeuf|porc", [190, 19, 0, 12, 0], "protein"], ["\\bham\\b|jamon", [145, 21, 1, 6, 0], "protein", 25],
   ["dried shrimp", [250, 55, 0, 3, 0], ""], ["shrimp(?! paste)|prawn|gambas?|crevette", [85, 20, 0, 1, 0], "protein", 12], ["salmon", [205, 20, 0, 13, 0], "protein", 150], ["tuna|atun", [120, 26, 0, 1, 0], "protein"], ["cod\\b|bacalao|merluza|hake|\\bfish\\b(?! sauce)|pescado|cabillaud", [82, 18, 0, 1, 0], "protein", 150], ["squid|calamar|mussel|mejillon|clam|almeja", [90, 15, 4, 2, 0], "protein"],
-  ["\\beggs?\\b|huevos?|oeufs?", [143, 12.5, 1, 9.5, 0], "protein", 55], ["edamame", [121, 12, 9, 5, 5], "protein"],
+  ["\\beggs?\\b(?! noodle)|huevos?|oeufs?", [143, 12.5, 1, 9.5, 0], "protein", 55], ["edamame", [121, 12, 9, 5, 5], "protein"],
   ["(?:cooked|tinned|canned|cocid[oa]s?|de bote).*(?:lentil|lenteja|chickpea|garbanzo|beans|alubia|judias)|(?:lentil|lenteja|chickpea|garbanzo|beans|alubia|judias).*(?:cooked|tinned|canned|cocid|bote|drained)", [120, 8, 19, 1, 7], "protein"], ["(?<!green )(?<!broad )(?:lentil|lenteja|chickpea|garbanzo|\\bbeans\\b(?! sprout)|alubia|lentilles|pois chiches)", [345, 23, 58, 2, 14], "protein"],
   ["(?<!coconut )(?<!peanut )(?:pecorino|parmesan|parmigiano|\\bgrana\\b)", [390, 33, 3, 27, 0], "cheese"], ["feta|goat'?s? cheese|queso de cabra", [264, 15, 3, 21, 0], "cheese"], ["mozzarella|halloumi|cheese|queso|fromage", [310, 21, 3, 24, 0], "cheese"], ["ricotta|requeson|cottage", [140, 11, 4, 9, 0], "cheese"], ["yog", [75, 6, 5, 3, 0], ""],
   ["cooked (?:white |brown )?(?:rice|quinoa)|(?:rice|quinoa).*cooked", [130, 3, 28, 0.5, 1], "starch"], ["rice cake|tteok", [230, 4, 50, 1, 1], "starch"], ["rice noodle", [364, 6, 80, 1, 2], "starch"], ["(?<!cauliflower )\\brice\\b(?! vinegar| wine)|arroz|\\briz\\b", [360, 7, 79, 1, 1], "starch"], ["spaghetti|pasta\\b|macarron|noodle|fideo|lasagn|ravioli|penne|bucatini|tagliatelle", [365, 13, 74, 2, 3], "starch"], ["quinoa", [368, 14, 64, 6, 7], "starch"], ["polenta|couscous|cuscus|barley|cebada|bulgur|oats|avena", [360, 11, 72, 2, 8], "starch"],
@@ -18,7 +18,14 @@ const FOOD = [
   ["water|agua|stock|broth|caldo|dashi|vinegar|vinagre|salt\\b|\\bsal\\b|pepper(?:corn)?s?$|sauce|soy|powder|spice|soda", [8, 0.5, 1, 0, 0], ""],
 ];
 const PORTION = { g: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000, tsp: 5, tbsp: 14, clove: 4, handful: 30, bunch: 40, slice: 25, tin: 240, can: 240, pinch: 0.5, dash: 1, sheet: 3, packet: 10 };
-const foodOf = (name) => { const t = lettersOf(name); return FOOD.find(([w]) => (FOOD.re ??= new Map()).get(w)?.test(t) ?? (FOOD.re.set(w, new RegExp(w)), FOOD.re.get(w).test(t))) || null; };
+const foodHits = ([w], t) => { const re = (FOOD.re ??= new Map()); if (!re.has(w)) re.set(w, new RegExp(w)); return re.get(w).test(t); }, foodRows = new Map();
+// The food decides which row counts; the rest of the name only picks between rows of that food, such as chicken breast and chicken.
+function foodOf(name) {
+  if (foodRows.has(name)) return foodRows.get(name);
+  const w = whatIs(name), en = inEnglish(name), t = lettersOf(bareName(name)), first = (s) => FOOD.find((x) => foodHits(x, s) && (!w || w.all.length < 2 || !foodHits(x, w.rest))); // not the garlic of a garlic sausage
+  const row = first(en) || first(t) || w && FOOD.find((x) => foodHits(x, w.en)) || FOOD.find((x) => foodHits(x, lettersOf(name))) || null;
+  foodRows.set(name, row); return row;
+}
 // What one of it weighs, for amounts without a unit. The first that fits counts, in the five languages of the recipes.
 const PIECE = [
   ["\\bbay\\b|laurel|laurier|alloro|lorbeer", 0.2], ["saffron|azafran|safran|zafferano", 0.2], ["star anise|anis estrellado|badiane", 1], ["cinnamon|canela|cannelle|cannella|zimt", 3], ["vanilla|vainilla|vanille|vaniglia", 3], ["thyme|tomillo|thym\\b|timo|rosemary|romero|romarin|rosmarin|sage\\b|salvia|oregano|\\bdill\\b|mint\\b|menta|menthe|basil|albahaca|basilic|parsley|perejil|persil|shiso|curry lea", 1.5],
@@ -139,4 +146,5 @@ function dietRecipe(r, need, adds = [], picks = []) {
   } else if (over() < -need.kcal * 0.15 && now.kcal > need.kcal * 0.45) for (const x of of("starch").slice(0, 1)) change(x, Math.min(1.4, 1 - over() / per(x, "kcal")));
   return { from, now, items, changes, options: show, lighter, side, short: need.protein - now.protein > need.protein * 0.15, small: now.kcal < need.kcal * 0.5 };
 }
+if (typeof module !== "undefined") Object.assign(globalThis, require("./words.js"));
 if (typeof module !== "undefined") module.exports = { dietRecipe, lighterWays, servingOf, gramsOf, foodOf };

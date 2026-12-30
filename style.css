@@ -481,7 +481,7 @@ html{scroll-padding-top:calc(130px*var(--z,1))}.short1{display:none}.search inpu
 /* The first landing after signing up: ways to add a recipe, each with somebody looking over the edge */
 #hero.bare .lucky{display:none}
 .fillq input::-webkit-search-cancel-button{display:none}#fills section>.link{margin-top:10px;min-height:40px}
-@media(max-width:760px){.keep:has(.dots3){flex-flow:row wrap}.keep:has(.dots3) .btn{flex:1}}
+@media(max-width:760px){.keep:has(.dots3){flex-flow:row wrap;align-items:center;gap:12px}.keep:has(.dots3) .btn{flex:1}}
 #door .in>small{display:none!important}#door .in.tip>small{display:grid!important;animation:tip .22s cubic-bezier(.2,.8,.3,1)}@keyframes tip{from{opacity:0;transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){#door .in.tip>small{animation:none}}
 #door .dform:has(#long):not(:has(.tip)){margin-bottom:41.5px}
 /* The first landing */

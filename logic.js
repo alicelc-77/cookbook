@@ -81,8 +81,27 @@ function dishOf(title, items) {
   return salty ? "Main" : SPIRITS.test(items) ? "Drink" : HEARTY.test(items) && !SUGARY.test(items) ? "Main" : null;
 }
 const lettersOf = (s) => plain(s).replace(/œ/g, "oe").replace(/ß/g, "ss").replace(/’/g, "'");
+// How it is cut or cooked doesn't change what it is, so "garlic (minced)" is garlic and "egg (beaten)" is an egg. Neither do
+// amounts that a recipe wrote into the name.
+const SHOP_AMOUNT = "(?:\\d[\\d.,/\\s]*)?(?:kg|g|gr|ml|cl|l|oz|ounces?|cups?|tsp|tbsp|tablespoons?|teaspoons?|cucharad(?:it)?as?|cucchia(?:i|ini|io|ino)|spicch(?:io|i)|fogli[ea]|fette)\\b";
+const HOW = "(?:very |extra )?(?:(?:finely|freshly|thinly|roughly|lightly|coarsely|well|just) )*(?:minced|chopped|sliced|diced|grated|beaten|peeled|crushed|cubed|shredded|cracked|halved|quartered|divided|melted|softened|toasted|roasted|rinsed|drained|pitted|washed|trimmed|deveined|optional|hard-boiled|boiled|fresh|(?:fein |grob |frisch )?(?:gehackte?[rsn]?|geriebene?[rsn]?|gekochte?[rsn]?|geschnittene?[rsn]?|frische?[rsn]?|geschalte?[rsn]?))";
+const COMMENT = "(?:(?:finement|legerement|bien|muy|recien|finamente|fein|grob) )?(?:hachee?s?|emincee?s?|ecrasee?s?|rapee?s?|grillee?s?|rincee?s?|egouttee?s?|battus?|effilee?s?|pelee?s?|picad[oa]s?|rallad[oa]s?|cortad[oa]s?|troceados?|batidos?|cocid[oa]s?|dur[oa]s?|tostad[oa]s?|asad[oa]s?|pelad[oa]s?|crud[oa]s?|madur[oa]s?|tiern[oa]s?|fresc[oa]s?|fraiche?s?|frais|tritat[oaie]|grattugiat[oaie]|sbattut[oaei]|gehackt|gerieben|gekocht|geschnitten|gewurfelt|a gusto|al gusto|q\\.? ?b\\.?|au gout|to taste|for (?:garnish|serving)|to serve)";
+const LEAD = new RegExp(`^(?:[-–/%\\s]+|to \\d+\\s+|\\d[\\d.,/\\s]*|x \\d+ ?g sheets? of |${SHOP_AMOUNT}\\s+|(?:of|de|di) |d'|(?:an? |un[ae]? |buen |big |small |large |medium |thin |generous )+(?=handful|punado|pellizco|slice|bunch|pinch|poignee)|(?:big ?)?handfuls?(?: of)?|(?:punado|pellizco|poignee|pincee|bouquet|manojo|sachet|pack|bunch(?:es)?|pinch(?:es)?|slices?|rebanadas?|tallos?|stalks?|count|cucharadas?|soperas?|una cucharada de postre)\\b(?: generoso)?(?: of| de| d')?|(?:c|cuil)\\.? ?a ?(?:cafe|soupe|c|s)\\.?(?: de| d')?|(?:small|medium|large|extra-large|big|ripe|petite?s?) )`, "i");
+const FRONT = new RegExp(`^${HOW}(?:,? (?:and |& |und )?${HOW})* (?=\\S)`, "i"), TAIL = new RegExp(`[\\s,]+(?:(?:&|and|y|et|e|und) )?(?:${HOW}|${COMMENT}|x\\d+|${SHOP_AMOUNT})$`, "i");
+const MEATY = /^(?:pork|beef|meat|lamb(?!')|veal|chicken|turkey|cerdo|ternera|carne)/, FOR_REAL = /^(?:pepper|red pepper)$/, ON_MEAT = /(?:(?:carne|viande|boeuf|porc|cerdo|ternera)s?[\s,]+(?:hachee?|picad[oa])|tomate[\s,]+triturado)s?$/i, bared = new Map();
+function bareName(name) {
+  if (bared.has(name)) return bared.get(name);
+  let t = name.replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, " ").replace(/\s*\(.*$/, "").replace(/\s+/g, " ").trim().normalize("NFC") || name.trim();
+  const same = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // the patterns know no accents, and the letters stay in place
+  for (let n = 0; n < 8; n++) {
+    const flat = same(t), a = flat.match(LEAD) || flat.match(FRONT), rest = a && flat.slice(a[0].length).toLowerCase();
+    if (a && a[0] && rest.trim().length > 1 && !(/minced|crushed|chopped|diced/i.test(a[0]) && MEATY.test(rest)) && !(/^(?:crushed|chopped|diced) $/i.test(a[0]) && /^tomato/.test(rest)) && !FOR_REAL.test(rest)) { t = t.slice(a[0].length).trim(); continue; }
+    const z = !ON_MEAT.test(flat) && flat.match(TAIL); if (z && z.index > 1) { t = t.slice(0, z.index).trim(); continue; } break;
+  }
+  t = t.replace(/^[-–/,.\s]+|[-–/,.\s]+$/g, "") || name.trim(); if (bared.size > 3000) bared.clear(); bared.set(name, t); return t;
+}
 function autoTags(r) {
-  const t = { ...r.tags }, title = lettersOf(r.title), items = r.ingredients.map((i) => lettersOf(i.name)).join(", ").replace(PLANTY, "plants"), time = minutes(r);
+  const t = { ...r.tags }, title = lettersOf(r.title), items = r.ingredients.map((i) => lettersOf(i.name)).join(", ").replace(PLANTY, "plants"), kinds = new Set(r.ingredients.flatMap((i) => [...naturesOf(i.name)])), time = minutes(r);
   const none = (g) => !t[g]?.length, match = (g, text) => Object.keys(WORDS[g]).filter((k) => new RegExp(`(^|[^a-z])(${WORDS[g][k]})`).test(text));
   if (none("dish")) t.dish = [dishOf(title, items)].filter(Boolean);
   const is = (...ds) => ds.some((d) => t.dish.includes(d)), word = (k) => begins(DISH[k]).test(title);
@@ -92,7 +111,7 @@ function autoTags(r) {
     t.season = [match("season", text).sort((a, b) => at(a) - at(b))[0] || "All year"];
   }
   if (none("level") && time != null) { const work = time + r.ingredients.length * 2; t.level = [work <= 25 ? "Very easy" : work <= 75 ? "Easy" : work <= 130 ? "Medium" : "Long"]; }
-  if (none("diet") && READABLE.test(items) && !is("Drink") && !ANIMAL.test(items)) t.diet = DAIRY.test(items) ? ["Vegetarian"] : ["Vegetarian", "Vegan"];
+  if (none("diet") && READABLE.test(items) && !is("Drink") && !kinds.has("meat") && !kinds.has("fish")) t.diet = kinds.size ? ["Vegetarian"] : ["Vegetarian", "Vegan"];
   const morning = word("morning") && !is("Basics", "Side");
   if (none("occasion")) t.occasion = morning ? ["Brunch"] : is("Starter") || is("Drink") && (SPIRITS.test(items) || /cocktail|cocktial|spritz|mojito|margarita|negroni|martini|daiquiri|sangria/.test(title)) ? ["Apéro"]
     : is("Main") && (word("handy") || /pan de molde|pain de mie|sandwich bread|slices? (?:of )?bread/.test(items)) || is("Salad") ? ["Lunch"] : is("Main", "Soup") ? ["Lunch", "Dinner"] : []; // cakes, sides and sauces go with any of them
@@ -333,4 +352,4 @@ function addUp(recipes) {
   return Object.fromEntries(NUTRIENTS.filter((k) => recipes.length && recipes.every((r) => r.nutrition?.[k] != null)).map((k) => [k, recipes.reduce((n, r) => n + r.nutrition[k], 0)]));
 }
 
-if (typeof module !== "undefined") module.exports = { plain, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesIn, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, quietTags, tagsOf, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup };
+if (typeof module !== "undefined") { module.exports = { ANIMAL, DAIRY, PLANTY, plain, lettersOf, bareName, metric, metricText, metricRecipe, emptyState, recipeTags, userOf, minutes, findRecipes, formatQty, scale, dayKey, weekDays, planAdd, planRemove, planMove, setUser, timesPlanned, suggestStep, notesIn, notesOf, setNotes, booksOf, setBook, toggleInBook, setApp, dietNeeds, addUp, autoTags, quietTags, tagsOf, ingredientLine, readIngredient, formOf, changesOf, edited, guessGroup }; require("./words.js"); }

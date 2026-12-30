@@ -51,8 +51,12 @@ function monthRange(mask, short) { // "November to March", going round the end o
 
 // The crops in a recipe. What is in the title or is the main ingredient counts most.
 const found = new Map(), wordsOf = new Map();
+// Only what is bought fresh: tomato paste, garlic powder and dried mushrooms have no season.
+function cropText(s) {
+  const foods = foodsIn(s), fresh = foods.filter((f) => f.aisle === "Fruit and vegetables").map((f) => f.en); return foods.length > fresh.length ? fresh.join(", ") : plain(s);
+}
 function cropsIn(r, produce) {
-  const parts = [`${r.title}, ${r.main || ""}`, ...r.ingredients.map((i) => i.name)].map((s) => plain(s)), key = `${r.id}|${parts.join("|")}`;
+  const parts = [`${r.title}, ${r.main || ""}`, ...r.ingredients.map((i) => i.name)].map(cropText), key = `${r.id}|${parts.join("|")}`;
   if (!found.has(key)) {
     const test = (p, s) => { if (!wordsOf.has(p)) wordsOf.set(p, new RegExp(p.words)); return wordsOf.get(p).test(s); };
     const main = produce.filter((p) => test(p, parts[0]));
