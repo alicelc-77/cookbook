@@ -103,3 +103,38 @@ const drips = (host, full, moved) => {
   };
   return api;
 };
+
+// The same paint in the footer, past the end of a page. Its characters stay where they are, but their feet stick to the bottom
+// edge of the screen: they lag behind, hang on a neck that gets thinner, and spring back up when it snaps.
+const sticky = (host, full, moved) => {
+  const cut = (x, a, b) => Math.min(b, Math.max(a, x)), n1 = (x) => x.toFixed(1); let all = [], d = 0, dv = 0, held = false, caught = false, since = 0, frame = 0, last = 0, over = null;
+  function draw(p, i, now, dt) {
+    const t = cut(d / full, 0, 1); if (caught && !p.off && now - since > i * 55) { p.off = now; p.stub = p.end * .5; p.sv = -260; p.v -= 420; } if (!caught && p.off && d < full * .5) p.off = 0;
+    const to = p.off ? 0 : t * p.w * .42, [k, c] = p.off ? [330, 11] : [420, 30];
+    for (let s = 0; s < 4; s++) { p.v += ((to - p.y) * k - p.v * c) * dt / 4; p.y += p.v * dt / 4; p.sv += (-p.stub * 380 - p.sv * 15) * dt / 4; p.stub += p.sv * dt / 4; }
+    if (d < 2) p.y *= .6; const tall = cut((p.off ? 0 : t * .1) + Math.abs(p.v) / 3600, 0, .18);
+    p.img.style.transform = `translateY(${n1(p.y)}px) scale(${(1 - tall * .6).toFixed(3)},${(1 + tall).toFixed(3)})`;
+    const { x } = p, w = p.wide; let path = "";
+    if (p.off) { const h = Math.max(0, p.stub), a = w * .8 * cut(h / 22, 0, 1); if (h > .5) path = `M${n1(x - a)} 0C${n1(x - a * .4)} 0 ${n1(x - 5)} ${n1(h * .5)} ${n1(x)} ${n1(h)}C${n1(x + 5)} ${n1(h * .5)} ${n1(x + a * .4)} 0 ${n1(x + a)} 0Z`; } else {
+      const end = p.end = Math.min(d, d - p.under - p.y + (p.flat ? 12 : 21)), a = w * (1.15 - .25 * t), b = 3 + (w - 3) * (1 - t) ** 1.2, m = end * .5; // wide at the edge, thin in the middle, and into the feet
+      if (end > 1) path = `M${n1(x - a)} 0C${n1(x - b)} 0 ${n1(x - b)} ${n1(m * .5)} ${n1(x - b)} ${n1(m)}C${n1(x - b)} ${n1(m + (end - m) * .6)} ${n1(x - w)} ${n1(m + (end - m) * .6)} ${n1(x - w)} ${n1(end)}L${n1(x + w)} ${n1(end)}C${n1(x + w)} ${n1(m + (end - m) * .6)} ${n1(x + b)} ${n1(m + (end - m) * .6)} ${n1(x + b)} ${n1(m)}C${n1(x + b)} ${n1(m * .5)} ${n1(x + b)} 0 ${n1(x + a)} 0Z`;
+    }
+    p.neck.setAttribute("d", path);
+  }
+  function go(now) {
+    const dt = Math.min(.034, (now - last) / 1000 || .016); last = now;
+    if (!held) { for (let s = 0; s < 4; s++) { dv += (-d * 300 - dv * 30) * dt / 4; d += dv * dt / 4; } if (d < .4 && Math.abs(dv) < 60) d = dv = 0; if (!d && all.every((p) => Math.abs(p.y) < .4 && Math.abs(p.v) < 12)) { const f = over; api.stop(); return f?.(); } d = Math.max(0, d); moved(d); }
+    all.forEach((p, i) => draw(p, i, now, dt)); frame = requestAnimationFrame(go);
+  }
+  const api = {
+    start(imgs, floor) { // floor: where the footer ends
+      api.stop(); held = true; const box = imgs.map((img) => img.getBoundingClientRect());
+      host.innerHTML = `<svg width="100%" height="340"><g transform="translate(0 340) scale(1 -1)">${imgs.map((img) => `<path fill="${SKIN[img.dataset.skin]}"/>`).join("")}</g></svg>`; const necks = host.querySelectorAll("path");
+      all = imgs.map((img, i) => ({ img, x: box[i].left + box[i].width / 2, w: box[i].width, wide: box[i].width * (img.dataset.flat ? .34 : .23), flat: img.dataset.flat, under: box[i].bottom - floor, y: 0, v: 0, off: 0, stub: 0, sv: 0, end: 0, neck: necks[i] })); last = performance.now(); frame = requestAnimationFrame(go);
+    },
+    to(y, yes) { d = y; dv = 0; if (yes !== caught) { caught = yes; since = performance.now(); } },
+    let(done) { held = false; over = done; },
+    stop() { cancelAnimationFrame(frame); for (const p of all) p.img.style.transform = ""; all = []; d = dv = 0; held = caught = false; over = null; host.innerHTML = ""; },
+  };
+  return api;
+};

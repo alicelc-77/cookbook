@@ -108,8 +108,8 @@ function applyChanges() {
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
   }
   for (const r of [...friendsOf(store.state), ...Object.values(visitors)].flatMap(allOf)) { // friends' recipes, under your own tag names
-    r.base ??= metricRecipe(r); Object.assign(r, { intro: r.base.intro, steps: r.base.steps, ingredients: r.base.ingredients });
-    const guess = quietTags(r.base), t = sorted(guess.show); r.quiet = allowed(guess.quiet); for (const g in GROUPS) t[g] = staying(g, t[g] || []); t.theme.forEach(colourTag); r.tags = t;
+    if (!r.base) { r.base = metricRecipe(r); Object.assign(r, { intro: r.base.intro, steps: r.base.steps, ingredients: r.base.ingredients }); } // one from the server comes with its own base, from before their changes
+    const guess = quietTags({ ...r, tags: r.base.tags }), t = sorted(guess.show); r.quiet = allowed(guess.quiet); for (const g in GROUPS) t[g] = staying(g, t[g] || []); t.theme.forEach(colourTag); r.tags = t;
   }
 }
 const GROUPS = { theme: "Main tags", occasion: "Occasion", diet: "Diet", dish: "Dish", level: "Difficulty", season: "Season" };
@@ -254,7 +254,7 @@ const cooking = () => (diet().on ? RECIPES.map(asCooked) : RECIPES);
 const shownAmount = (q, unit, r, n) => [formatQty((q * n) / (r.serves || n), unit), unit].filter(Boolean).join(" ");
 const addTags = (r, d, n) => d.options.map((o) => `<button class="tag ${o.on ? "on" : ""}" data-act="addfood" data-id="${r.id}" data-n="${esc(o.name)}" aria-pressed="${o.on}">${shownAmount(o.qty, o.unit, r, n)} ${esc(o.name.toLowerCase())}${icon(o.on ? "x" : "plus")}</button>`).join("");
 // Swaps that take fat out, each with the way to cook it. The person switches them on one by one.
-const lightList = (r, d) => !d.lighter.length ? "" : `<div class="lite"><h3>Cut the fat</h3><p>${d.lighter.some((w) => w.on) ? `One serving went from ${Math.round(d.from.fat)} g to ${Math.round(d.now.fat)} g of fat.` : `One serving has about ${Math.round(d.from.fat)} g of fat.`}</p><ul>${d.lighter.map((w) => `<li class="${w.on ? "on" : ""}"><div><b>${esc(cap(w.title))}</b><span>${esc(w.how)}</span></div><em>${w.less} g less</em><button class="tag ${w.on ? "on" : ""}" data-act="lighten" data-id="${r.id}" data-k="${w.key}" aria-pressed="${w.on}" aria-label="${w.on ? "Undo" : "Use"}: ${esc(w.title)}">${w.on ? "Used" : "Use it"}${icon(w.on ? "x" : "plus")}</button></li>`).join("")}</ul></div>`;
+const lightList = (r, d) => !d.lighter.length ? "" : `<div class="lite"><h3>Cut the fat</h3><p>${d.lighter.some((w) => w.on) ? `One plate went from ${Math.round(d.from.fat)} g to ${Math.round(d.now.fat)} g of fat.` : `One plate has about ${Math.round(d.from.fat)} g of fat.`}</p><ul>${d.lighter.map((w) => `<li class="${w.on ? "on" : ""}"><div><b>${esc(cap(w.title))}</b><span>${esc(w.how)}</span></div><em>${w.less} g less</em><button class="tag ${w.on ? "on" : ""}" data-act="lighten" data-id="${r.id}" data-k="${w.key}" aria-pressed="${w.on}" aria-label="${w.on ? "Undo" : "Use"}: ${esc(w.title)}">${w.on ? "Used" : "Use it"}${icon(w.on ? "x" : "plus")}</button></li>`).join("")}</ul></div>`;
 const ingLine = (i) => `<b>${esc([i.text, i.unit].filter(Boolean).join(" "))}</b> ${esc(i.name)}${i.prep ? `<i>, ${esc(i.prep)}</i>` : ""}`;
 // Vegetarian, vegan, gluten free: the ways this recipe can go, what is swapped, and why one of them can't be done.
 function makeIt(r, mine) {
@@ -273,9 +273,9 @@ function dietBox(r) {
   const says = { protein: "for more protein", oil: "to save some fat", starch: "" };
   const rows = d.changes.map((c) => `<li><b>${esc(cap(c.name))}</b><span><s>${shownAmount(c.was, c.unit, r, sv)}</s> <mark>${shownAmount(c.to, c.unit, r, sv)}</mark></span><small>${says[c.why] || (c.to > c.was ? "for more energy" : "for less energy")}</small></li>`).join("");
   const used = d.lighter.some((w) => w.on), title = named ? named : d.changes.length || used || d.options.some((o) => o.on) ? "Adjusted for you" : d.short ? "Needs some protein" : "Good as it is";
-  const text = mine ? "The ingredients below are already swapped, and the amounts fit you." : d.changes.length || used ? `${serves(r, sv)}. The ingredients below already have these amounts.` : d.short ? "There is little protein in this dish to increase, so add some." : "One serving fits what you need, so nothing changes.";
+  const text = mine ? "The ingredients below are already swapped, and the amounts fit you." : d.changes.length || used ? `${serves(r, sv)}. The ingredients below already have these amounts.` : d.short ? "There is little protein in this dish to increase, so add some." : "One plate fits what you need, so nothing changes.";
   return `<section class="fuel">${head(title, text)}${make}<div class="fuelcols"><div>${rows ? `<ul class="swaps">${rows}</ul>` : ""}${d.options.length ? `<h3>${d.short ? "Add a protein" : "Added protein"}</h3><div class="tags">${addTags(r, d, sv)}</div>` : ""}</div><div>${bars(d.now, n.meal)}</div></div>${lightList(r, d)}
-    <p class="short">One serving, estimated from average values. ${mine || d.changes.length || used || d.options.some((o) => o.on) ? back : ""}</p></section>`;
+    <p class="short">Per plate, estimated from average values. ${mine || d.changes.length || used || d.options.some((o) => o.on) ? back : ""}</p></section>`;
 }
 
 // On a recipe: what it uses that is in season now, and what is better kept for later.
@@ -363,7 +363,7 @@ const pages = {
       ${seg("body", "Sex, used to estimate energy", [["f", "Female"], ["m", "Male"], ["x", "Rather not say"]])}
       ${seg("move", "Exercise a week", [["0", "Hardly any"], ["1", "1 to 2 days"], ["2", "3 to 5 days"], ["3", "Most days"]])}
       ${seg("goal", "Goal", [["lose", "Lose slowly"], ["keep", "Stay the same"], ["gain", "Gain slowly"]])}
-      ${seg("rest", "Breakfast or snacks too?", [["yes", "Yes"], ["no", "Only lunch and dinner"]])}<p id="needs" class="short" aria-live="polite">${needsBox()}</p></div>`,
+      ${seg("rest", "Do you eat breakfast or snacks?", [["yes", "Yes"], ["no", "No, only lunch and dinner"]])}<p id="needs" class="short" aria-live="polite">${needsBox()}</p></div>`,
       friends: () => `${homeBox()}<h2 class="fh">Friends</h2><div class="people">${ps.map(([id, p]) => { const n = booksWith(id).length; return `<a class="person" href="#friend-${esc(id)}">${avatar(p)}<span><b>${esc(p.name)}</b><small>${isMate(id) ? "Cooks at home with you" : n ? `${n} shared ${n === 1 ? "cookbook" : "cookbooks"}` : "No shared cookbooks yet"}${isMate(id) ? "" : invited(p)}</small></span>${icon("next")}</a>`; }).join("")}${ex ? `<a class="person" href="#friend-${ex.id}">${avatar(ex)}<span><b>${ex.name}</b><small>Example friend, ${count(ex.recipes.length)}</small></span>${icon("next")}</a>` : ""}
       ${linkForAll()}<form class="personf" novalidate><h3><label for="person">Or invite one person</label></h3>${inviteBox()}</form><div class="showme"><button class="switch" role="switch" data-act="onlyshared" aria-checked="${settings().onlyshared === true}"><i></i>Hide recipes that aren't in a shared cookbook</button></div></div>`,
     };
@@ -537,7 +537,7 @@ function route() {
 // The end of every page, except where something of the page itself is stuck to the bottom.
 const CONTACT = "https://alicelecorre-portfolio.vercel.app"; // the site of whoever made Cook Book. Not shown while it is empty
 const foot = document.createElement("footer"); foot.id = "foot"; foot.hidden = true; $("#main").after(foot);
-foot.innerHTML = `<div><img class="flogo" src="assets/logo-white.svg" alt="Cook Book" width="104" height="67"><nav aria-label="About">${CONTACT ? `<a href="${esc(CONTACT)}" target="_blank" rel="noopener">Contact</a>` : ""}</nav><div class="gang" aria-hidden="true">${["side-lime", "tall-purple", "round-orange", "small-rose"].map((n) => `<span><img src="assets/me-${n}.svg" alt=""></span>`).join("")}</div></div>`;
+foot.innerHTML = `<div><img class="flogo" src="assets/logo-white.svg" alt="Cook Book" width="104" height="67"><nav aria-label="About">${CONTACT ? `<a href="${esc(CONTACT)}" target="_blank" rel="noopener">Contact</a>` : ""}</nav><div class="gang" aria-hidden="true">${["side-lime", "tall-purple", "round-orange", "small-rose"].map((n) => `<span><img src="assets/me-${n}.svg" alt="" data-skin="${n.split("-")[1]}" ${/tall|small/.test(n) ? "data-flat=1" : ""}></span>`).join("")}</div></div>`;
 function render() {
   foot.hidden = !signedIn() || ["planner", "edit"].includes(route()[0]);
   motion.set(store.ready ? settings().moving === true : kept("moving") === "on");
@@ -1531,6 +1531,33 @@ document.addEventListener("touchmove", (e) => {
   if (caught !== !!pull.caught) { pull.caught = caught; hand.tick(caught ? 18 : 7); }
 }, { passive: false });
 for (const k of ["touchend", "touchcancel"]) document.addEventListener(k, () => { touched = 0; if (glide) { if (performance.now() - glide.t < 60) rollOn(); glide = null; } letGo(k === "touchend"); whenStill(); }, { passive: true });
+// The same at the other end: past the footer the page keeps going up, by wheel or finger, and the characters of the footer stick to the bottom edge.
+const below = document.createElement("div"); below.id = "lift"; below.setAttribute("aria-hidden", "true"); foot.after(below);
+let up = null;
+const footAt = (d) => { root.style.setProperty("--lift", `${Math.max(0, d).toFixed(1)}px`); };
+const rises = sticky(below, ARM, footAt), atEnd = () => scrollY + root.clientHeight >= root.scrollHeight - 2;
+const lowered = () => { if (up) return; root.classList.remove("risen"); root.style.removeProperty("--lift"); };
+const liftable = (e) => !foot.hidden && !still() && signedIn() === true && $("#menu").hidden && !$("#dlg").open && !e.target.closest?.("#dlg, #menu, #hints, .atm, textarea") && !pull && atEnd();
+function liftOn() { rises.start([...foot.querySelectorAll(".gang img")], foot.getBoundingClientRect().bottom); root.classList.add("risen"); }
+function liftTo(d) { const caught = d >= (up.caught ? ARM - 16 : ARM); rises.to(d, caught); footAt(d); if (caught !== !!up.caught) { up.caught = caught; hand.tick(caught ? 18 : 7); } }
+function drop() { const was = up; up = null; if (!was?.on) return; cancelAnimationFrame(was.frame); rises.let(lowered); }
+let spun = { t: 0, by: 0 }, spent = false; // a trackpad keeps sending after the fingers are gone: what fades out is no new push
+document.addEventListener("wheel", (e) => {
+  const now = performance.now(), by = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1), rest = now - spun.t > 160, more = by > spun.by * 1.5 + 4; spun = { t: now, by }; if (rest || more) spent = false;
+  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(by)) return;
+  if (!up) { if (by <= 0 || spent || !liftable(e)) return; up = { on: true, wheel: true, sum: 0, d: 0 }; liftOn(); const ease = () => { if (!up) return; up.d += (far(up.sum) - up.d) * .2; liftTo(up.d); up.frame = requestAnimationFrame(ease); }; up.frame = requestAnimationFrame(ease); }
+  if (!up.wheel) return; up.sum = Math.min(300, Math.max(0, up.sum + by * .6)); if (by < 0 && !up.sum) { spent = true; clearTimeout(up.rest); return drop(); }
+  if (Math.abs(by) > 5 || !up.rest) { clearTimeout(up.rest); up.rest = setTimeout(() => { spent = true; drop(); }, 260); }
+}, { passive: true });
+document.addEventListener("touchstart", (e) => { if (up) { clearTimeout(up.rest); drop(); } if (e.touches.length === 1 && e.target !== hand.box && liftable(e)) up = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  if (!up || up.wheel) return; const dx = e.touches[0].clientX - up.x, dy = up.y - e.touches[0].clientY;
+  if (!up.on) { if (!dx && !dy) return; if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { up = null; return; } up.on = true; pull = null; liftOn(); }
+  e.preventDefault(); liftTo(Math.min(200, far(dy)));
+}, { passive: false });
+for (const k of ["touchend", "touchcancel"]) document.addEventListener(k, () => { if (up && !up.wheel) drop(); }, { passive: true });
+const nearEnd = () => root.classList.toggle("low", !foot.hidden && scrollY + root.clientHeight * 1.5 >= root.scrollHeight); // nothing white behind the end
+document.addEventListener("scroll", nearEnd, { passive: true }); new ResizeObserver(nearEnd).observe(document.body);
 $("#bar .brand").addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || route()[0] !== "home" || !RECIPES.length) return; e.preventDefault(); if ($("#hero").hidden) openLanding(); else scrollTo({ top: 0 }); });
 document.addEventListener("input", (e) => { if (e.target.id === "handnote" && view.hand) view.hand.note = e.target.value; });
 document.addEventListener("submit", (e) => {
@@ -1635,7 +1662,7 @@ document.addEventListener("input", (e) => {
   if (el.id === "q2" && document.activeElement === el) { $("#q1").value = el.value; if (route()[0] === "recipes") render(); else { go("#recipes"); } }
 });
 $(".find").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#q1").value; keepSearch(q); hideHints(); $("#q2").value = q; go("#recipes"); });
-// What shows under the search field when it is pressed: the last searches, what came in last and a few tags. While somebody types on the
+// What shows under the search field when it is pressed: the last searches and what came in last. While somebody types on the
 // landing page, the recipes and tags that match. In the bar the page underneath already does that.
 const hints = document.createElement("div"); hints.id = "hints"; hints.hidden = true; hints.setAttribute("role", "group"); hints.setAttribute("aria-label", "Search suggestions"); document.body.append(hints);
 let hinted = null; // the field it belongs to
@@ -1648,8 +1675,8 @@ function hintsFor(q) {
     const all = findRecipes(RECIPES, q), named1 = (r) => plain(r.title).includes(plain(q.trim())), hits = [...all.filter(named1), ...all.filter((r) => !named1(r))], like = Object.keys(GROUPS).flatMap((g) => tagsIn(g).filter((t) => plain(t).startsWith(plain(q.trim())) && RECIPES.some((r) => recipeTags(r)[g]?.includes(t))).map((t) => [g, t])).slice(0, 4);
     return `${like.length ? part("Tags", "", tags(like)) : ""}${hits.length ? part("Recipes", hits.length > 4 ? `<button type="button" class="link" data-act="searchfor" data-q="${esc(q)}">See all ${hits.length}</button>` : "", `<div class="hrows">${hits.slice(0, 4).map(row).join("")}</div>`) : ""}` || `<p class="short">Nothing in your recipes matches “${esc(q.trim())}”.</p>`;
   }
-  const last = searches().slice(0, 5), added = RECIPES.filter(addedAt).sort(newest).slice(0, 4), quick = Object.entries(START).flatMap(([g, ts]) => ts.map(named).flatMap((t) => { const to = homeOf(g, t); return staying(to, [t]).filter(() => RECIPES.some((r) => recipeTags(r)[to]?.includes(t))).map(() => [to, t]); })).slice(0, 6);
-  return `${last.length ? part("Last searched", `<button type="button" class="link" data-act="nosearches">Clear</button>`, `<div class="tags">${last.map((s) => `<button type="button" class="tag" data-act="searchfor" data-q="${esc(s)}">${icon("clock")}${esc(s)}</button>`).join("")}</div>`) : ""}${added.length ? part("Last added", RECIPES.length > 4 ? `<button type="button" class="link" data-act="lastadded">See all</button>` : "", `<div class="hrows">${added.map(row).join("")}</div>`) : ""}${quick.length ? part("Quick tags", "", tags(quick)) : ""}`;
+  const last = searches().slice(0, 5), added = RECIPES.filter(addedAt).sort(newest).slice(0, 4);
+  return `${last.length ? part("Last searched", `<button type="button" class="link" data-act="nosearches">Clear</button>`, `<div class="tags">${last.map((s) => `<button type="button" class="tag" data-act="searchfor" data-q="${esc(s)}">${icon("clock")}${esc(s)}</button>`).join("")}</div>`) : ""}${added.length ? part("Last added", RECIPES.length > 4 ? `<button type="button" class="link" data-act="lastadded">See all</button>` : "", `<div class="hrows">${added.map(row).join("")}</div>`) : ""}`;
 }
 function placeHints() {
   if (hints.hidden || !hinted) return; const b = hinted.closest(".search").getBoundingClientRect(), v = window.visualViewport, end = v ? v.offsetTop + v.height : innerHeight;
