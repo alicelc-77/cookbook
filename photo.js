@@ -3,9 +3,9 @@
 // load from this site the first time somebody picks a picture. It reads print. What it can't read, such as
 // handwriting, goes to api/page.js when the server has a key for that.
 const PHOTO_WHY = {
-  none: "I can't read a recipe in this picture. Printed text works best: hold the camera straight above the page, in good light.", open: "This picture can't be opened. Try a JPEG or PNG.",
-  none2: "There is no recipe to read in this picture. Hold the camera straight above the page, in good light.",
-  many: "That's too many pictures at once. Pick up to 6.", off: "The text reader didn't load. Check your connection and try again.", failed: "The picture couldn't be read. Try again, or take it closer and in better light.",
+  none: "No recipe found in this photo. Printed text works best: hold the camera straight above the page, in good light.", open: "This photo can't be opened. Try a JPEG or PNG.",
+  none2: "No recipe found in this photo. Hold the camera straight above the page, in good light.",
+  many: "You can add up to 6 photos at once.", off: "The text reader didn't load. Check your connection and try again.", failed: "The photo couldn't be read. Try again closer up and in better light.",
 };
 const photoWhy = (e) => PHOTO_WHY[e?.code] || PHOTO_WHY.failed;
 const OCR = "vendor/ocr/", READS = ["eng", "spa", "fra", "deu"], NUMBERED = /^\d{1,2}\s*[.):]\s+\D/;

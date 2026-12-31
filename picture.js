@@ -11,7 +11,7 @@ async function recipePage(card) {
   // A photo from another site spoils the canvas unless that site allows it. If it does not, our own server fetches it.
   const far = async (src) => { const i = await load(src); if (i) return i; const res = await fetch(`/api/photo?url=${encodeURIComponent(src)}`, { signal: AbortSignal.timeout(12000) }).catch(() => null); if (!res?.ok) return null; const url = URL.createObjectURL(await res.blob()), got = await load(url); URL.revokeObjectURL(url); return got; };
   let [photo, face, logo] = await Promise.all([card.photo, card.face, "assets/logo-black.svg"].map((s) => (s ? /^https?:/.test(s) ? far(s) : load(s) : null)));
-  if (card.photo && !photo && card.spare) { photo = await load(card.spare[0]); card = { ...card, ground: card.spare[1] }; card.lost?.(); }
+  if (card.photo && !photo) { if (card.spare) { photo = await load(card.spare[0]); card = { ...card, ground: card.spare[1] }; } card.lost?.(); }
   const ink = "#000", soft = colour("var(--soft)"), line = colour("var(--line)"), orange = colour("var(--orange-500)"), purple = colour("var(--neon-purple-600)"), lime = colour("var(--neon-green-500)");
   const pen = document.createElement("canvas").getContext("2d"), todo = [], said = [], cuts = [], draw = (fn) => todo.push(fn); let y = 0;
   const cut = (gap = 0) => { cuts.push(y + gap / 2); y += gap; };

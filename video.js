@@ -41,7 +41,7 @@ async function askServer(what, body, signal) {
   const got = await res.json().catch(() => null); if (!res.ok || !got) throw { code: got?.error || (res.status === 413 ? "longfilm" : res.status === 404 ? "off" : "busy") }; return got;
 }
 const serverWhy = (e) => ({
-  preview: "This only works on the online app, not in the preview.", off: "This isn't switched on yet.", many: "That was a lot in a short time. Try again in an hour.",
-  today: "Today's free limit is used up. It works again tomorrow.", minute: "Many people are using this right now. Try again in a minute.",
-  film: "This video can't be opened here. Try an MP4 or MOV file.", longfilm: "This video is too long. Choose one of up to 3 minutes.", norecipe: "No recipe found in this video.", long: "This recipe is too long to do for free.",
-}[e?.code] || "That didn't work. Try again in a moment.");
+  preview: "This only works on the online app, not in the preview.", off: "This isn't available yet.", many: "Too many requests. Try again in an hour.",
+  today: "You've reached today's free limit. Try again tomorrow.", minute: "Many people are using this right now. Try again in a minute.",
+  film: "This video can't be opened here. Try an MP4 or MOV file.", longfilm: "This video is too long. Choose one of up to 3 minutes.", norecipe: "No recipe found in this video.", long: "This recipe is too long.",
+}[e?.code] || "Something went wrong. Try again.");

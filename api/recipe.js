@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
     try { return send("image/jpeg", await branded(bytes)); } catch (err) { console.error("share photo", err.message); return mine ? send(mine[1], bytes) : turn(web ? image : base + image); } // without the logo rather than without a photo
   }
   const name = x && String(x.doc?.edit?.title || own?.title || "").replace(/\s+/g, " ").trim().slice(0, 120), title = name || "Cook Book", text = name ? `${safeName(x.from) || "A friend"} wants to share this recipe from c00kb00k with you.` : "Keep your recipes, plan the week and write the shopping list.";
-  const photo = mine || web || ours ? `${base}api/recipe?id=${id}&photo=1&v=2` : plain, to = id ? `/#see-${id}` : "/";
+  const photo = mine || web || ours ? `${base}api/recipe?id=${id}&photo=1&v=3` : plain, to = id ? `/#see-${id}` : "/";
   res.statusCode = 200; res.setHeader("content-type", "text/html; charset=utf-8");
   res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(title)}</title><meta name="description" content="${e(text)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Cook Book"><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(text)}">

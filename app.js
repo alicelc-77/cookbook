@@ -9,6 +9,7 @@ const ICONS = {
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
   mail: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="m22 6-10 7L2 6"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -57,7 +58,7 @@ const tint = (id) => (ON_LILAC.includes(id) ? "t-lilac" : ON_BLUE.includes(id) ?
 const cat = (t) => `<button type="button" class="cat" data-act="find" data-g="theme" data-t="${esc(t)}" title="All ${esc(t)} recipes" style="background:${LOOK[t][0]};color:${LOOK[t][1]}">${esc(t)}</button>`; // opens every recipe with this main tag
 const paint = (c) => (c ? `data-c style="--c:${c[0]};--t:${c[1]}"` : "");
 const empty = (r) => !r.steps.length && !r.ingredients.length;
-const quick = (r) => minutes(r) != null ? `${icon("clock")}${minutes(r)} mins` : empty(r) ? (r.link && !fetching.off && wants(r) ? `${icon("clock")}Getting the recipe` : `${icon("edit")}Not filled in yet`) : "";
+const quick = (r) => minutes(r) != null ? `${icon("clock")}${minutes(r)} mins` : empty(r) ? (r.link && !fetching.off && wants(r) ? `${icon("clock")}Importing recipe` : `${icon("edit")}No details yet`) : "";
 const serves = (r, n) => `${n} ${r.makes || "serving"}${n === 1 ? "" : "s"}`;
 const site = (r) => r.by ? `${esc(r.by.name)}${r.link ? ` and ${site({ link: r.link })}` : ""}` : r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${new URL(r.link).hostname.replace(/^www\./, "")}</a>` : r.from || SOURCES[r.source];
 
@@ -104,7 +105,7 @@ function applyChanges() {
   for (const r of RECIPES) {
     r.base ??= metricRecipe(r); const mine = store.state.user[r.id] || {};
     Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image && !/^assets\//.test(mine.image)) r.image = mine.image; // the photos the first recipes came with are gone
-    if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your picture") : "your own notes"; r.by = mine.by; r.of = mine.of;
+    if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your photo") : "your own notes"; r.by = mine.by; r.of = mine.of;
     const guess = !mine.tags || mine.hints ? quietTags({ ...r, tags: r.base.tags }) : null, t = sorted(mine.tags || guess.show); r.quiet = guess && allowed(guess.quiet); if (mine.tags) for (const g in r.quiet) if (t[g]?.length) delete r.quiet[g]; for (const g in GROUPS) t[g] ??= [];
     if (!mine.tags) for (const [x, g] of Object.entries(homes())) if (x.length > 3 && !t[g].includes(x) && !Object.values(TAGS).flat().includes(x) && plain(r.title).includes(plain(x))) t[g].push(x); // your tags find new recipes by title
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
@@ -152,7 +153,7 @@ const fresh = (r, month) => (fit4(r, month).fits ? '<small class="fresh">In seas
 const inPlace = () => countryName(place().country).replace(/^(United Kingdom|Netherlands|Czech Republic|Isle of Man|Faroe Islands)$/, "the $1");
 const crop = (id) => PRODUCE.find((p) => p.id === id);
 const recipesWith = (p) => RECIPES.filter((r) => { const c = cropsIn(r, PRODUCE); return c.main.includes(p) || c.lines.some((l) => l.includes(p)); });
-const placeField = () => `<form class="placef"><input class="field" id="city" maxlength="60" autocomplete="off" aria-label="Your city" aria-describedby="places" placeholder="Type your city" value="${esc(settings().place ? placeName(settings().place) : "")}"><div id="places" aria-live="polite"></div></form>`;
+const placeField = () => `<form class="placef"><input class="field" id="city" maxlength="60" autocomplete="off" aria-label="Your city" aria-describedby="places" placeholder="Enter your city" value="${esc(settings().place ? placeName(settings().place) : "")}"><div id="places" aria-live="polite"></div></form>`;
 
 const NOBODY = () => (store.state.app.account?.fresh ? "Me" : "Alice"), profile = () => ({ name: NOBODY(), me: "tall-purple", ...store.state.app.profile });
 const settings = () => ({ home: "change", ...store.state.app.settings });
@@ -165,7 +166,7 @@ const isMate = (pid) => !!mateIn(store.state.people[pid]?.uid) || atHome.mates.s
 const whose = (uid) => { const m = mateIn(uid); return m ? { name: m.name, img: `<img src="assets/me-${m.face}.svg" alt="">`, href: `#friend-${esc(matePid(uid))}` } : { name: profile().name, img: face(), href: "#cook" }; };
 const openBooks = () => Object.entries(booksOf(store.state));
 const isSaved = (id) => !!store.state.user[id]?.fav || openBooks().some(([, b]) => b.recipes.includes(id));
-const saveBtn = (r) => `<button class="save ${isSaved(r.id) ? "on" : ""}" data-act="save" data-id="${r.id}" aria-label="${isSaved(r.id) ? "Saved, change where" : "Save"} ${esc(r.title)}">${icon("bookmark")}</button>`;
+const saveBtn = (r) => `<button class="save ${isSaved(r.id) ? "on" : ""}" data-act="save" data-id="${r.id}" aria-label="${isSaved(r.id) ? "Saved. Edit cookbooks" : "Save"} ${esc(r.title)}">${icon("bookmark")}</button>`;
 function card(r) {
   if (r.theirs) return theirCard(r.theirs);
   const u = userOf(store.state, r), w = whose(r.of);
@@ -180,7 +181,7 @@ const toFriend = (f, cls, name) => isMate(f.id) || friendsOf(store.state).some((
 const theirId = ({ f, r }) => `${f.id}.${r.id}`;
 function theirCard(x, i = 0) {
   const { f, r } = x, mine = myCopy(store.state, f, r), id = esc(theirId(x));
-  return `<div class="card their" style="--i:${Math.min(i, 8)}">${pic(r)}<div class="cats">${r.tags.theme.map(cat).join("")}</div><button class="save ${mine ? "on" : ""}" data-act="keep" data-id="${id}" aria-label="${mine ? `Open your copy of ${esc(r.title)}` : `Add ${esc(r.title)} to your recipes`}" title="${mine ? "In your recipes" : "Add to your recipes"}">${icon(mine ? "check" : "plus")}</button>
+  return `<div class="card their" style="--i:${Math.min(i, 8)}">${pic(r)}<div class="cats">${r.tags.theme.map(cat).join("")}</div><button class="save ${mine ? "on" : ""}" data-act="keep" data-id="${id}" aria-label="${mine ? `Open my copy of ${esc(r.title)}` : `Add ${esc(r.title)} to my recipes`}" title="${mine ? "In my recipes" : "Add to my recipes"}">${icon(mine ? "check" : "plus")}</button>
     <div class="body"><h3><a href="#theirs-${id}">${esc(r.title)}</a></h3><div class="meta">${quick(r)}${fresh(r)}</div><div class="by">${toFriend(f, "who", esc(f.name))}${r.stars ? `<span aria-label="Rated ${r.stars} out of 5">★ ${r.stars}</span>` : f.example ? "<span>Example</span>" : ""}</div></div></div>`;
 }
 // What holds the place of recipes that are still on their way.
@@ -268,13 +269,13 @@ function dietBox(r) {
   if (empty(r) || !diet().on) return ""; const n = dieting(), mine = adapted(r), make = store.state.user[r.id]?.plain === true ? "" : makeIt(r, mine), named = mine ? `Cooked ${mine.can.map((k) => k.toLowerCase()).join(" and ")}` : "";
   const d = cooked(r), sv = view.serves[r.id] || r.serves || 2, own = store.state.user[r.id]?.plain === true;
   const head = (t, p) => `<div class="fuelhd"><div><h2>${t}</h2><p>${p}</p></div></div>`, back = `<button class="link" data-act="plainrecipe" data-id="${r.id}">${own ? "Adjust this recipe" : "Use the original recipe"}</button>`;
-  if (own) return `<section class="fuel">${head("Original recipe", "Diet mode leaves this one as it is.")}${back}</section>`;
-  if (!n) return `<section class="fuel">${head(named || "Diet mode", mine ? "The ingredients below are already swapped." : "Cook it the way you eat.")}${make}<p class="short"><a href="#settings-diet" data-act="todiet">Add your weight and height</a> to adjust the amounts too. ${mine ? back : ""}</p></section>`;
+  if (own) return `<section class="fuel">${head("Original recipe", "Diet mode makes no changes to this recipe.")}${back}</section>`;
+  if (!n) return `<section class="fuel">${head(named || "Diet mode", mine ? "The ingredients below are already swapped." : "Cook it the way you eat.")}${make}<p class="short"><a href="#settings-diet" data-act="todiet">Add my weight and height</a> to adjust the amounts too. ${mine ? back : ""}</p></section>`;
   if (!d) return `<section class="fuel">${head(named || "Diet mode", "This recipe has too few amounts to work with. Fill them in and they can be adjusted.")}${make}${needRow(n.meal)}</section>`;
   if (d.side) return `<section class="fuel">${head(named || "Not a meal on its own", "Drinks, desserts and basics keep their amounts.")}${make}${mine ? `<p class="short">${back}</p>` : ""}</section>`;
   const says = { protein: "for more protein", oil: "to save some fat", starch: "" };
   const rows = d.changes.map((c) => `<li><b>${esc(cap(c.name))}</b><span><s>${shownAmount(c.was, c.unit, r, sv)}</s> <mark>${shownAmount(c.to, c.unit, r, sv)}</mark></span><small>${says[c.why] || (c.to > c.was ? "for more energy" : "for less energy")}</small></li>`).join("");
-  const used = d.lighter.some((w) => w.on), title = named ? named : d.changes.length || used || d.options.some((o) => o.on) ? "Adjusted for you" : d.short ? "Needs some protein" : "Good as it is";
+  const used = d.lighter.some((w) => w.on), title = named ? named : d.changes.length || used || d.options.some((o) => o.on) ? "Adjusted for you" : d.short ? "Needs some protein" : "No changes needed";
   const text = mine ? "The ingredients below are already swapped, and the amounts fit you." : d.changes.length || used ? `${serves(r, sv)}. The ingredients below already have these amounts.` : d.short ? "There is little protein in this dish to increase, so add some." : "One plate fits what you need, so nothing changes.";
   return `<section class="fuel">${head(title, text)}${make}<div class="fuelcols"><div>${rows ? `<ul class="swaps">${rows}</ul>` : ""}${d.options.length ? `<h3>${d.short ? "Add a protein" : "Added protein"}</h3><div class="tags">${addTags(r, d, sv)}</div>` : ""}</div><div>${bars(d.now, n.meal)}</div></div>${lightList(r, d)}
     <p class="short">Per plate, estimated from average values. ${mine || d.changes.length || used || d.options.some((o) => o.on) ? back : ""}</p></section>`;
@@ -291,13 +292,13 @@ const PHOTOS = [["https://commons.wikimedia.org/wiki/File:Agedashi_dofu_by_dbdbr
 
 // Wherever there are no recipes yet: somebody to cook with. In a cookbook of one's own that means filling it together.
 const withFriend = (book, cls = "link") => (book ? `<button class="${cls}" data-act="share" data-id="${esc(book)}">Cook with a friend</button>` : `<a class="${cls}" href="#settings-friends">Cook with a friend</a>`);
-const blank = () => `<section class="nothing"><img src="${faceSrc()}" alt=""><h2>Your cookbook is empty</h2><button class="btn" data-act="add">${icon("plus")}Add your first recipe</button>${withFriend()}</section>`; // before the first recipe
+const blank = () => `<section class="nothing"><img src="${faceSrc()}" alt=""><h2>Your cookbook is empty</h2><button class="btn" data-act="add">${icon("plus")}Add my first recipe</button>${withFriend()}</section>`; // before the first recipe
 
 // The landing until there is a recipe: the same page, with a link field where the search is and one place to drop the rest.
 const firsts = () => `<div class="firsts ${view.met ? "" : "hello"}"><h1>Add your first recipe</h1><p class="lead1">Start building your cookbook or just upload a recipe you love.</p>
     <form class="importf wayl" data-id="" novalidate><label for="from">From a link</label><div class="search">${icon("globe")}<input id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></div><button class="go" aria-label="Add this recipe"><b>Add</b>${icon("right")}</button><p class="oops" role="alert"></p></form>
     ${dropBox("", `<span class="peeks" aria-hidden="true">${door.crew(homeGround()).slice(0, 3).map((n) => `<img src="assets/me-${n}.svg" alt="">`).join("")}</span>`)}<p class="oops" id="photooops" role="alert"></p>
-    <div class="more1"><button class="nt" data-act="paste">From my notes</button><button class="nt" data-act="write">Write it myself</button>${withFriend("", "nt")}</div></div>`;
+    <div class="more1"><button class="nt" data-act="paste">Write it myself</button>${withFriend("", "nt")}</div></div>`;
 
 const pages = {
   soon: (h) => (/^(recipe|theirs|edit)-/.test(h) ? ghostPage() : `<div class="gh"></div>${ghosts(8)}`), // until it is there
@@ -310,7 +311,7 @@ const pages = {
       : `<section class="ask1 seas"><div><h2>What is in season near you?</h2></div>${placeField()}</section>`;
     const friends = friendsOf(store.state), theirs = [0, 1, 2, 3, 4, 5].flatMap((i) => friends.map((f) => f.recipes[i] && { f, r: f.recipes[i] })).filter(Boolean).slice(0, 12); // a bit of everyone
     const ours = [...RECIPES].sort(newest).slice(0, 12), latest = ours.length ? `<section class="row first"><div class="hd"><h2>Latest recipes</h2><a href="#recipes" data-act="lastadded">See all</a></div><div class="strip">${ours.map(card).join("")}</div></section>` : ""; // who you live with cooks from the same recipes
-    const cooking = !theirs.length && friends.some(unread) ? `<section class="row first"><div class="hd"><h2>Latest from friends</h2></div>${ghosts(5, "strip")}</section>` : theirs.length ? `<section class="row first"><div class="hd"><h2>Latest from friends</h2><a href="#settings-friends"><span class="long">Your friends</span><span class="short1">Friends</span></a></div><div class="strip">${theirs.map(theirCard).join("")}</div>${friends.some((f) => f.example) ? exampleLine(friends.find((f) => f.example)) : ""}</section>`
+    const cooking = !theirs.length && friends.some(unread) ? `<section class="row first"><div class="hd"><h2>Latest from friends</h2></div>${ghosts(5, "strip")}</section>` : theirs.length ? `<section class="row first"><div class="hd"><h2>Latest from friends</h2><a href="#settings-friends"><span class="long">My friends</span><span class="short1">Friends</span></a></div><div class="strip">${theirs.map(theirCard).join("")}</div>${friends.some((f) => f.example) ? exampleLine(friends.find((f) => f.example)) : ""}</section>`
       : `<section class="row first"><div class="hd"><h2>Latest from friends</h2></div><div class="table"><div><h3>${friends.length ? "Nothing cooked yet" : "Who do you cook with?"}</h3><a class="btn" href="#settings-friends">${icon("plus")}Invite someone</a></div><div class="huddle guests" aria-hidden="true">${door.crew("black").map((n) => `<span><img src="assets/me-${n}.svg" alt=""></span>`).join("")}</div></div></section>`;
     return `<div class="home">${handedBox()}${latest}
       ${cooking}
@@ -324,14 +325,14 @@ const pages = {
     return `<a class="back" href="#cookbooks">${icon("left")}Cookbooks</a>${bookHead(favs, "Favourite recipes", "")}${favs.length ? `<div class="grid">${favs.map(card).join("")}</div>` : `<div class="none"><h2>No favourites yet</h2><a class="btn" href="#cook-all">Browse recipes</a>${withFriend()}</div>`}`;
   },
   cookbooks() {
-    const kind = view.shelf || "", kinds = [["", "All"], ["yours", "Your cookbooks"]];
+    const kind = view.shelf || "", kinds = [["", "All"], ["yours", "My cookbooks"]];
     return `<div class="pagehd"><h1>Cookbooks</h1><div class="seg" role="group" aria-label="Show">${kinds.map(([k, l]) => `<button data-act="shelf" data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div></div><div class="grid">${shelf(kind)}<button class="new" data-act="newbook">${icon("plus")}New cookbook</button></div>`;
   },
   book(id) {
     const b = booksOf(store.state)[id], rs = recipesIn(b), ids = sharedWith(store.state, b.with);
     const acts = [`<button class="btn" data-act="fill" data-id="${esc(id)}">${icon("plus")}Add recipes</button>`, `<button class="btn light" data-act="share" data-id="${esc(id)}">${icon("users")}Share</button>`, `<button class="btn light" data-act="editbook" data-id="${esc(id)}">Rename or delete</button>`].join("");
     return `<a class="back" href="#cookbooks">${icon("left")}Cookbooks</a>${bookHead(rs, esc(b.name), `<div class="acts">${acts}</div>`, ids, id)}
-      ${rs.length ? `<div class="grid">${rs.map(card).join("")}</div>` : `<div class="none"><h2>Nothing in here yet</h2>${withFriend(id, "btn")}</div>`}`;
+      ${rs.length ? `<div class="grid">${rs.map(card).join("")}</div>` : `<div class="none"><h2>No recipes yet</h2>${withFriend(id, "btn")}</div>`}`;
   },
   // A cook's own page: who, then their cookbooks and favourite recipes.
   cook(at) {
@@ -358,14 +359,14 @@ const pages = {
       diet: () => `<div class="dietset" id="diet">${dietSwitch()}
       <h2>What you eat</h2>
       ${seg("eat", "Meat, fish, eggs and dairy", [["all", "Everything"], ["Vegetarian", "Vegetarian"], ["Vegan", "Vegan"]])}
-      ${seg("gluten", "Gluten", [["fine", "Fine for me"], ["free", "Gluten free"]])}
+      ${seg("gluten", "Gluten", [["fine", "No restrictions"], ["free", "Gluten free"]])}
       <h2>How much you need</h2><p>For adults from 18.</p>
       <div class="nums">${num("kg", "Weight", "kg")}${num("cm", "Height", "cm")}${num("age", "Age", "years")}</div>
       ${seg("body", "Sex, used to estimate energy", [["f", "Female"], ["m", "Male"], ["x", "Rather not say"]])}
       ${seg("move", "Exercise a week", [["0", "Hardly any"], ["1", "1 to 2 days"], ["2", "3 to 5 days"], ["3", "Most days"]])}
       ${seg("goal", "Goal", [["lose", "Lose slowly"], ["keep", "Stay the same"], ["gain", "Gain slowly"]])}
       ${seg("rest", "Do you eat breakfast or snacks?", [["yes", "Yes"], ["no", "No, only lunch and dinner"]])}<p id="needs" class="short" aria-live="polite">${needsBox()}</p></div>`,
-      friends: () => `${homeBox()}<h2 class="fh">Friends</h2><div class="people">${ps.map(([id, p]) => { const n = booksWith(id).length; return `<a class="person" href="#friend-${esc(id)}">${avatar(p)}<span><b>${esc(p.name)}</b><small>${isMate(id) ? "Cooks at home with you" : n ? `${n} shared ${n === 1 ? "cookbook" : "cookbooks"}` : "No shared cookbooks yet"}${isMate(id) ? "" : invited(p)}</small></span>${icon("next")}</a>`; }).join("")}${ex ? `<a class="person" href="#friend-${ex.id}">${avatar(ex)}<span><b>${ex.name}</b><small>Example friend, ${count(ex.recipes.length)}</small></span>${icon("next")}</a>` : ""}
+      friends: () => `${homeBox()}<h2 class="fh">Friends</h2><div class="people">${ps.map(([id, p]) => { const n = booksWith(id).length; return `<div class="personrow"><a class="person" href="#friend-${esc(id)}">${avatar(p)}<span><b>${esc(p.name)}</b><small>${isMate(id) ? "Cooks at home with you" : n ? `${n} shared ${n === 1 ? "cookbook" : "cookbooks"}` : "No shared cookbooks yet"}${isMate(id) ? "" : invited(p)}</small></span>${isMate(id) ? icon("next") : ""}</a>${isMate(id) ? "" : `<button class="round dots3" data-act="frienddots" data-id="${esc(id)}" aria-label="More for ${esc(p.name)}" title="More" aria-haspopup="true" aria-expanded="false">${icon("dots")}</button>`}</div>`; }).join("")}${ex ? `<a class="person" href="#friend-${ex.id}">${avatar(ex)}<span><b>${ex.name}</b><small>Example friend, ${count(ex.recipes.length)}</small></span>${icon("next")}</a>` : ""}
       ${linkForAll()}<form class="personf" novalidate><h3><label for="person">Or invite one person</label></h3>${inviteBox()}</form><div class="showme"><button class="switch" role="switch" data-act="onlyshared" aria-checked="${settings().onlyshared === true}"><i></i>Hide recipes that aren't in a shared cookbook</button></div></div>`,
     };
     return `<div class="setpage"><h1>Settings</h1><nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#settings-${k}" ${k === tab ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>${pages[tab]()}</div>`;
@@ -433,18 +434,18 @@ const pages = {
       <div class="nums">${line("serves", "Servings", 'type="number" inputmode="numeric" min="1" max="50"')}<div class="fill timed" role="group" aria-label="Time"><b>Time</b>${mins("prep", "Prep")}${mins("cook", "Cooking")}</div></div>
       ${box("ingredients", "Ingredients", "200 g tofu, in cubes&#10;1 leek", 8)}${box("steps", "Steps", "Boil the water.&#10;Add the tofu.", 8)}
       ${line("link", "Link to the original", 'type="url" placeholder="https://"')}
-      <div class="bar"><button class="btn">Save</button><button type="button" class="btn light" data-act="cancel" data-id="${id}">Cancel</button>${r.changed && !r.made ? `<button type="button" class="wipe" data-act="restore" data-id="${id}">Go back to the imported version</button>` : ""}${isGuest(id) ? "" : `<button type="button" class="wipe danger" data-act="bin" data-id="${id}">Delete recipe</button>`}</div></form></article>`;
+      <div class="bar"><button class="btn">Save</button><button type="button" class="btn light" data-act="cancel" data-id="${id}">Cancel</button>${r.changed && !r.made ? `<button type="button" class="wipe" data-act="restore" data-id="${id}">Restore original</button>` : ""}${isGuest(id) ? "" : `<button type="button" class="wipe danger" data-act="bin" data-id="${id}">Delete recipe</button>`}</div></form></article>`;
   },
   // From the Seasons file in Figma: the month in the country, All / Fruits / Vegetables, then a card for each crop.
   seasons() {
     if (!place()) return `<div class="none"><img src="${faceSrc()}" alt="" width="122"><h1>Seasonal calendar</h1><p>Where do you live?</p>${placeField()}</div>`;
     const month = view.month ?? thisMonth(), kinds = [["", "All"], ["f", "Fruits"], ["v", "Vegetables"]], kind = view.kind || "";
     const all = inSeason(PRODUCE, place().country, month).filter((x) => !kind || (x.p.kind === "f") === (kind === "f")), now = all.filter((x) => !x.m.year), always = all.filter((x) => x.m.year);
-    const tile = ({ p, m, first, last }) => { const n = recipesWith(p).length; return `<a class="crop" href="#season-${p.id}"><picture class="cut ${tint(p.id)}"><img src="assets/veg/${p.id}.webp" alt="" loading="lazy"></picture><b>${p.name}</b><span>${m.year ? "All year" : first && last ? "Only this month" : first ? "Just in" : last ? "Last weeks" : `Until ${MONTHS[until(m.mask, month)]}`}</span>${n ? `<i title="${count(n)}">${n}</i>` : ""}</a>`; }, card2 = (x) => { const has2 = isListed(x.p.name); return `<div class="cropbox">${tile(x)}<button data-act="crop" data-n="${x.p.name}" aria-pressed="${has2}" aria-label="${has2 ? `${x.p.name}, on your shopping list` : `Add ${x.p.name} to your shopping list`}">${icon(has2 ? "check" : "plus")}</button></div>`; };
-    return `<div class="cal"><h1>${MONTHS[month]} <button data-act="where" title="Change your city">in ${esc(inPlace())}</button></h1>
+    const tile = ({ p, m, first, last }) => { const n = recipesWith(p).length; return `<a class="crop" href="#season-${p.id}"><picture class="cut ${tint(p.id)}"><img src="assets/veg/${p.id}.webp" alt="" loading="lazy"></picture><b>${p.name}</b><span>${m.year ? "All year" : first && last ? "Only this month" : first ? "Just in" : last ? "Last weeks" : `Until ${MONTHS[until(m.mask, month)]}`}</span>${n ? `<i title="${count(n)}">${n}</i>` : ""}</a>`; }, card2 = (x) => { const has2 = isListed(x.p.name); return `<div class="cropbox">${tile(x)}<button data-act="crop" data-n="${x.p.name}" aria-pressed="${has2}" aria-label="${has2 ? `${x.p.name}, on my shopping list` : `Add ${x.p.name} to my shopping list`}">${icon(has2 ? "check" : "plus")}</button></div>`; };
+    return `<div class="cal"><h1>${MONTHS[month]} <button data-act="where" title="Change my city">in ${esc(inPlace())}</button></h1>
       <div class="months" role="group" aria-label="Month">${MONTHS.map((m, i) => `<button data-act="month" data-m="${i}" aria-label="${m}" aria-pressed="${i === month}" ${i === thisMonth() ? 'class="now"' : ""}>${m.slice(0, 3)}</button>`).join("")}</div>
       <div class="tags kinds" role="group" aria-label="Show">${kinds.map(([k, l]) => `<button class="tag ${k === kind ? "on" : ""}" data-act="kind" data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
-      ${now.length ? `<div class="crops">${now.map(card2).join("")}</div>` : `<p class="none">Nothing with a short season this month.</p>`}
+      ${now.length ? `<div class="crops">${now.map(card2).join("")}</div>` : `<p class="none">No short-season produce this month.</p>`}
       ${always.length ? `<h2>Around all year</h2><div class="crops">${always.map(card2).join("")}</div>` : ""}</div>`;
   },
   contact: () => `<div class="reach"><h1>Contact</h1><p>Hi, I'm ${MAKER} and I made Cook Book.</p><div><button class="btn" data-act="writeme">${icon("mail")}Contact me</button><a class="btn light" href="${esc(CONTACT)}" target="_blank" rel="noopener">Check my other apps</a></div></div>`,
@@ -460,8 +461,8 @@ const pages = {
   season(id) {
     const p = crop(id), m = place() && monthsOf(p, place().country), rs = recipesWith(p).sort(bySeason()), now = m && !m.year && has(m.mask, thisMonth()), name = p.name.toLowerCase();
     return `<div class="cal one"><a class="back" href="#seasons" data-act="back">${icon("left")}Seasonal calendar</a><div class="lead"><div class="shot"><picture class="cut ${tint(p.id)}"><img src="assets/veg/${p.id}.webp" alt=""></picture>${m ? `<b>${m.year ? "All year" : monthRange(m.mask, true)}</b>` : ""}</div><div><h1>${p.name}</h1>
-      ${m ? `<p class="intro">${m.year ? `Around all year in ${esc(inPlace())}.` : `${now ? "In season now" : "Not in season now"} in ${esc(inPlace())}.`}${m.glass ? " Outside these months it is mostly grown in greenhouses." : ""}${m.own ? "" : ` There are no figures for ${esc(inPlace())}, so these are the months for its climate.`}</p><ol class="yr" aria-hidden="true">${MONTHS.map((x, i) => `<li class="${has(m.mask, i) ? "in" : ""} ${i === thisMonth() ? "now" : ""}">${x[0]}</li>`).join("")}</ol>` : `<p class="intro">${place() ? `I have no season for this in ${esc(inPlace())}.` : '<a href="#seasons">Set your city</a> to see its months.'}</p>`}
-      <div class="find2"><button class="btn" data-act="crop" data-n="${p.name}" aria-pressed="${isListed(p.name)}">${icon(isListed(p.name) ? "check" : "cart")}${isListed(p.name) ? "On your shopping list" : "Add to shopping list"}</button>${rs.length ? `<a class="btn light" href="#season-${p.id}" data-act="torecipes">${icon("pot")}Your recipes with ${esc(name)}</a>` : ""}<a class="btn light" href="#recipes" data-act="seasonal">${icon("sun")}Your seasonal recipes</a></div>
+      ${m ? `<p class="intro">${m.year ? `Around all year in ${esc(inPlace())}.` : `${now ? "In season now" : "Not in season now"} in ${esc(inPlace())}.`}${m.glass ? " Outside these months it is mostly grown in greenhouses." : ""}${m.own ? "" : ` There are no figures for ${esc(inPlace())}, so these are the months for its climate.`}</p><ol class="yr" aria-hidden="true">${MONTHS.map((x, i) => `<li class="${has(m.mask, i) ? "in" : ""} ${i === thisMonth() ? "now" : ""}">${x[0]}</li>`).join("")}</ol>` : `<p class="intro">${place() ? `I have no season for this in ${esc(inPlace())}.` : '<a href="#seasons">Set my city</a> to see its months.'}</p>`}
+      <div class="find2"><button class="btn" data-act="crop" data-n="${p.name}" aria-pressed="${isListed(p.name)}">${icon(isListed(p.name) ? "check" : "cart")}${isListed(p.name) ? "On my shopping list" : "Add to shopping list"}</button>${rs.length ? `<a class="btn light" href="#season-${p.id}" data-act="torecipes">${icon("pot")}My recipes with ${esc(name)}</a>` : ""}<a class="btn light" href="#recipes" data-act="seasonal">${icon("sun")}My seasonal recipes</a></div>
       <details open><summary>Taste${icon("next")}</summary><p>${esc(p.taste)}</p></details><details open><summary>How to choose${icon("next")}</summary><p>${esc(p.pick)}</p></details><details open><summary>Preservation${icon("next")}</summary><p>${esc(p.keep)}</p></details></div></div>
       ${rs.length ? `<h2 id="with">Your recipes with ${esc(name)}</h2><div class="grid">${rs.map(card).join("")}</div>` : ""}</div>`;
   },
@@ -475,12 +476,12 @@ const pages = {
       <form class="itemf"><input class="field" id="item" maxlength="120" autocomplete="off" aria-label="Add an ingredient" placeholder="Add an ingredient"><button class="round plus" aria-label="Add">${icon("plus")}</button></form>
       ${all.length ? `<div class="count"><p>${todo.length ? `${todo.length} ${todo.length === 1 ? "item" : "items"}` : "All done"}</p><div class="seg" role="group" aria-label="Group by">${[["aisle", "By aisle"], ["recipe", "By recipe"]].map(([k, l]) => `<button data-act="by" data-k="${k}" aria-pressed="${k === mode}">${l}</button>`).join("")}</div></div>
       ${groups.filter(([, ls]) => ls.length).map(([name, ls]) => `<section><h2>${name}</h2><ul>${ls.join("")}</ul></section>`).join("")}
-      ${got.length ? `<section class="basket"><h2>In the basket</h2><ul>${got.map((l) => line(l)).join("")}</ul></section>` : ""}` : `<div class="none"><img src="${faceSrc()}" alt="" width="122"><h2>Nothing to buy yet</h2></div>`}</div>`;
+      ${got.length ? `<section class="basket"><h2>In the basket</h2><ul>${got.map((l) => line(l)).join("")}</ul></section>` : ""}` : `<div class="none"><img src="${faceSrc()}" alt="" width="122"><h2>Your list is empty</h2></div>`}</div>`;
   },
   friend(at) { const [id, tab] = at.split("/"); return friendPage(id, tab); },
   shelf(at) { // one of their cookbooks
     const [id, book] = at.split("/"), p = cookOf(id), b = onShelf(p).books.find((x) => x.id === book), xs = theirPicks(p, b.recipes);
-    return `<a class="back" href="#friend-${esc(id)}/books">${icon("left")}${esc(p.name)}</a><div class="bookhd">${cover(xs.map((x) => x.r))}<div><h1>${esc(b.name)}</h1><p class="by2">${toFriend(p, "whom", `<b>${esc(p.name)}</b>`)}<span>${count(xs.length)}</span></p></div></div>${xs.length ? `<div class="grid">${xs.map(pickCard).join("")}</div>` : `<div class="none"><h2>Nothing in here yet</h2></div>`}`;
+    return `<a class="back" href="#friend-${esc(id)}/books">${icon("left")}${esc(p.name)}</a><div class="bookhd">${cover(xs.map((x) => x.r))}<div><h1>${esc(b.name)}</h1><p class="by2">${toFriend(p, "whom", `<b>${esc(p.name)}</b>`)}<span>${count(xs.length)}</span></p></div></div>${xs.length ? `<div class="grid">${xs.map(pickCard).join("")}</div>` : `<div class="none"><h2>No recipes yet</h2></div>`}`;
   },
   // A friend's recipe is for reading. Everything else starts once it is added to your own.
   // One recipe behind a link. Whoever has an account can keep it, and anybody else can read it and sign up.
@@ -495,7 +496,7 @@ const pages = {
       <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(L.t(r.title))}</h1>
       <p class="by2">${toFriend(f, "whom", `<b>${esc(f.name)}</b>`)}${f.example ? "<span>Example</span>" : r.link ? `<span>from ${site(r)}</span>` : ""}</p>${r.intro ? `<p class="intro">${esc(L.t(r.intro))}</p>` : ""}
       <ul class="facts">${facts.map(([b, l]) => `<li><b>${b}</b>${l}</li>`).join("")}${said.length ? `<li><a href="#theirs-${esc(id)}" data-act="totheirnotes"><b>${said.length}</b>${said.length === 1 ? "note" : "notes"}</a></li>` : ""}</ul>
-      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "bookmark")}<span>${mine ? "Open your copy" : "Save to a cookbook"}</span></button>${mine ? `<button class="round" data-act="savein" data-id="${esc(mine)}" aria-label="Choose cookbooks" title="Choose cookbooks">${icon("bookmark")}</button>` : ""}${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${out ? "" : dots3(key)}</div>
+      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "bookmark")}<span>${mine ? "Open my copy" : "Save to a cookbook"}</span></button>${mine ? `<button class="round" data-act="savein" data-id="${esc(mine)}" aria-label="Choose cookbooks" title="Choose cookbooks">${icon("bookmark")}</button>` : ""}${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${out || !(mayShare(key) || !empty(r) && (mayPrint(key) || helped)) ? "" : dots3(key)}</div>
       ${r.stars ? `<div class="rate"><span>${esc(f.name)}'s rating</span><div class="stars still" role="img" aria-label="${r.stars} out of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= r.stars ? "full" : ""}">${icon("star")}</i>`).join("")}</div></div>` : ""}
       <div class="kind">${["occasion", "diet", "dish", "level", "season"].flatMap((g) => r.tags[g].map((t) => out ? `<span class="tag" ${paint(dress(g, t))}>${esc(t)}</span>` : `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`)).join("")}</div></div>${film(r) || pic(r)}</div>
       ${L.bar(key)}<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${esc(key)}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${esc(key)}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(r, n).map((i) => `<li class="${L.cls}">${ingLine(L.ing(i))}</li>`).join("")}</ul></section>
@@ -518,7 +519,7 @@ const pages = {
     const planned = (k) => MEALS.some((m) => store.state.plan[k]?.[m]?.length);
     return `<div class="plan"><header><h1>Week planner</h1>
       <div class="wknav"><button class="round clear" data-act="week" data-d="-1" aria-label="Previous week">${icon("prev")}</button><p><b>${name}</b> <span>${range}</span></p><button class="round clear" data-act="week" data-d="1" aria-label="Next week">${icon("next")}</button></div>
-      <button class="btn light wklist" data-act="weeklist" aria-label="Add the week to your shopping list">${icon("cart")}<span>Add week to list</span></button></header>
+      <button class="btn light wklist" data-act="weeklist" aria-label="Add the week to my shopping list">${icon("cart")}<span>Add week to list</span></button></header>
       <div class="dietbar ${diet().on ? "" : "off"}">${dietSwitch()}${n ? `${needRow(n.meal)}<a href="#settings-diet" data-act="todiet">Change</a>` : diet().on ? `<a href="#settings-diet">Change</a>` : ""}${view.week ? '<button class="link" data-act="week" data-d="0">Back to this week</button>' : ""}</div>
       <div class="week"><div class="rows" aria-hidden="true">${MEALS.map((m) => `<i class="when ${m}">${m}</i>`).join("")}</div>${days.map((d) => { const k = dayKey(d); return `<section class="day ${k === today ? "now" : ""} ${k < today ? "past" : ""}"><h3><span class="dw">${f(d, { weekday: "short" })}</span><span class="dl">${long(d)}</span> <span class="dn">${d.getDate()}</span>${k === today ? '<em>Today</em>' : ""}<button data-act="pick" data-day="${k}" aria-label="Plan something on ${long(d)}">${icon("plus")}</button></h3>${planned(k) ? "" : '<p class="nil">Nothing planned</p>'}${MEALS.map((m) => { const xs = store.state.plan[k]?.[m] || []; return `<div class="slot ${xs.length ? "" : "free"}" data-day="${k}" data-meal="${m}">${xs.map((x, i) => meal(x, d, m, i)).join("")}${fuel(k, m)}<button class="put" data-act="pick" data-day="${k}" data-meal="${m}" aria-label="Add a recipe to ${long(d)} ${m.toLowerCase()}">${icon("plus")}</button></div>`; }).join("")}</section>`; }).join("")}</div>
       <section class="ideas" ${RECIPES.length ? "" : "hidden"}><h2>Drag onto a day</h2><div class="tray">${[...RECIPES].sort(bySeason(month)).map((r) => `<a class="mini" draggable="true" data-id="${r.id}" href="#recipe-${r.id}">${pic(r)}<span>${esc(r.title)}${fresh(r, month)}</span></a>`).join("")}</div></section></div>`;
@@ -591,13 +592,13 @@ function render() {
 // The tags in the edit page wait there too, until the recipe is saved.
 const picked = {}; // recipe: its tags as they will be
 const tagsNow = (id) => { if (route()[0] !== "edit" || !picked[id]) return recipe(id).tags; const out = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, []])), all = allTags(); for (const t of Object.values(picked[id]).flat()) { const at = all.find(([, x]) => x === named(t)); if (at && !out[at[0]].includes(at[1])) out[at[0]].push(at[1]); } return out; }; // one that was moved or deleted meanwhile follows
-const tagField = (id) => { const now = tagsNow(id); return `<div class="fill tagsof" data-id="${esc(id)}" role="group" aria-label="Tags"><b>Tags</b><div class="tags">${Object.keys(GROUPS).flatMap((g) => (now[g] || []).map((t) => `<button type="button" class="tag" ${paint(dress(g, t))} data-act="untag" data-id="${esc(id)}" data-g="${g}" data-t="${esc(t)}" aria-label="Take off ${esc(t)}">${esc(t)}${icon("x")}</button>`)).join("")}<button type="button" class="tag addin1" data-act="tags" data-id="${esc(id)}">${icon("plus")}Add tags</button></div></div>`; };
+const tagField = (id) => { const now = tagsNow(id); return `<div class="fill tagsof" data-id="${esc(id)}" role="group" aria-label="Tags"><b>Tags</b><div class="tags">${Object.keys(GROUPS).flatMap((g) => (now[g] || []).map((t) => `<button type="button" class="tag" ${paint(dress(g, t))} data-act="untag" data-id="${esc(id)}" data-g="${g}" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">${esc(t)}${icon("x")}</button>`)).join("")}<button type="button" class="tag addin1" data-act="tags" data-id="${esc(id)}">${icon("plus")}Add tags</button></div></div>`; };
 const paintTags = (id) => { const f = $(".tagsof"); if (f?.dataset.id === id) f.outerHTML = tagField(id); };
 // The photo in the edit page. What is picked waits there until the recipe is saved.
 const shots = {}; // recipe: a new photo, or "" to take the old one away
 const photoField = (id, why = "") => { const r = recipe(id), mine = !/^assets\//.test(store.state.user[id]?.image) && store.state.user[id]?.image, now = shots[id] ?? r.image ?? "", none = shots[id] === "" ? r.base.image : now;
   // The whole box is the button. A picture can also be dropped on it or pasted.
-  return `<div class="fill photof" data-id="${esc(id)}" role="group" aria-label="Photo"><b>Photo</b><div class="pf ${none ? "has" : ""}"><label>${none ? pic({ ...r, image: none }) : ""}<span class="pf1">${icon("camera")}<span>${none ? "Change" : "Add a photo"}</span></span><input type="file" accept="image/*,.heic" data-photo="${esc(id)}" aria-label="${none ? "Change the photo" : "Add a photo"}"></label>${shots[id] || (shots[id] == null && mine) ? `<button type="button" class="round" data-act="nophoto" data-id="${esc(id)}" aria-label="Remove the photo" title="Remove">${icon("x")}</button>` : ""}</div><p class="oops" role="alert">${why}</p></div>`; };
+  return `<div class="fill photof" data-id="${esc(id)}" role="group" aria-label="Photo"><b>Photo</b><div class="pf ${none ? "has" : ""}"><label>${none ? pic({ ...r, image: none }) : ""}<span class="pf1">${icon("camera")}<span>${none ? "Change" : "Add a photo"}</span></span><input type="file" accept="image/*,.heic" data-photo="${esc(id)}" aria-label="${none ? "Change photo" : "Add a photo"}"></label>${shots[id] || (shots[id] == null && mine) ? `<button type="button" class="round" data-act="nophoto" data-id="${esc(id)}" aria-label="Remove photo" title="Remove">${icon("x")}</button>` : ""}</div><p class="oops" role="alert">${why}</p></div>`; };
 const newPhotoField = (id, why) => { const f = $(".photof"); if (f?.dataset.id === id) f.outerHTML = photoField(id, why); };
 async function smaller(file) { // it is kept with the recipe, so it has to be light
   const img = new Image(), url = URL.createObjectURL(file);
@@ -611,8 +612,8 @@ async function smaller(file) { // it is kept with the recipe, so it has to be li
   } finally { URL.revokeObjectURL(url); }
 }
 async function pickPhoto(id, file) {
-  if (!file) return; if (!isPicture(file)) return newPhotoField(id, "This isn't a picture. Try a JPEG or PNG.");
-  try { shots[id] = await smaller(file); newPhotoField(id); } catch { newPhotoField(id, "This picture can't be opened. Try a JPEG or PNG."); }
+  if (!file) return; if (!isPicture(file)) return newPhotoField(id, "This file isn't a photo. Try a JPEG or PNG.");
+  try { shots[id] = await smaller(file); newPhotoField(id); } catch { newPhotoField(id, "This photo can't be opened. Try a JPEG or PNG."); }
 }
 const WEBPIC = /^https:\/\/[^\s"'<>()\\]+$/;
 const picIn = (html) => { const page = new DOMParser().parseFromString(html || "", "text/html"), all = [...page.images].map((i) => i.getAttribute("src") || ""); return !page.body.textContent.trim() && all.length === 1 && WEBPIC.test(all[0]) ? all[0] : ""; }; // some browsers copy a picture as its address only
@@ -670,7 +671,7 @@ function surprise(button) {
 let toastTimer;
 function toast(text, back) { const t = $("#toast"), host = $("#dlg").open ? $("#dlg") : document.body; if (t.parentNode !== host) host.append(t); t.textContent = text; if (back) { const b = document.createElement("button"); b.textContent = back.label; const { label, ...data } = back; Object.assign(b.dataset, data); t.append(b); } t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), back ? 7000 : 2600); }
 // Recipes with a link fill themselves in. /api/import reads the page, and it only runs on the hosted app.
-const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "The site didn't let the app in this time. Try again, or copy the recipe and paste the text.", none: "There is no written recipe on that page.", video: "No recipe could be read from under this video. Save the video to your phone or computer and add it here.", silent: "No recipe could be read from under this video.", reader: "This Just the Recipe link doesn't say which page it came from. Use the link of the original page, or copy the recipe and paste the text.", down: "This site is not working right now. Try again later, or paste the text of the recipe.", slow: "This site isn't answering right now. Try again later, or paste the text of the recipe.", offline: "Cook Book can't be reached. Check your connection and try again.", preview: "Links only work on the online app, not in this preview." };
+const WHY = { link: "That doesn't look like a link to a recipe page.", missing: "That page can't be found.", refused: "The site didn't let the app in this time. Try again, or copy the recipe and paste the text.", recime: "This ReciMe page doesn't show its recipe. In ReciMe, tap Share and save it as a PDF, then add it with Add multiple recipes.", none: "There is no written recipe on that page.", video: "No recipe could be read from under this video. Save the video to your phone or computer and add it here.", silent: "No recipe could be read from under this video.", reader: "This Just the Recipe link doesn't say which page it came from. Use the link of the original page, or copy the recipe and paste the text.", down: "This site is not working right now. Try again later, or paste the text of the recipe.", slow: "This site isn't answering right now. Try again later, or paste the text of the recipe.", offline: "Cook Book can't be reached. Check your connection and try again.", preview: "Links only work on the online app, not in this preview." };
 const fetching = { id: null, off: !!window.claude?.use, asked: new Set() };
 const missed = (r) => store.state.user[r.id]?.miss;
 const wants = (r) => { if (r.of) return false; // whoever added it gets it filled in. And never over something you wrote yourself, or under a note that hangs on a step
@@ -691,11 +692,11 @@ async function fillIn() {
   setTimeout(fillIn, 400);
 }
 const waiting = (r) => { // what an empty recipe says about itself
-  const paste = `<button class="btn light" data-act="paste" data-id="${r.id}">${icon("upload")}Paste the text</button>`, write = `<button class="btn light" data-act="add" data-id="${r.id}">${icon("camera")}From a picture</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Write it yourself</a>`;
-  if (r.link && missed(r)) return ["The recipe didn't come through", WHY[missed(r).why === "video" && !helped ? "silent" : missed(r).why] || WHY.refused, `<button class="btn" data-act="refetch" data-id="${r.id}">Try again</button>${paste}${write}`];
-  if (r.link && !fetching.off && wants(r)) return ["Getting the recipe", `The ingredients and steps are on their way from ${site(r)}.`, "", true];
-  if (r.link) return ["Not filled in yet", `This fills itself in from ${site(r)} once the app is online. The preview can't open other websites.`, paste + write];
-  return ["Not filled in yet", `Your Notion page has no link, ingredients or steps${r.from ? `. The recipe is in ${r.from}` : ""}.`, `<button class="btn" data-act="add" data-id="${r.id}">${icon("plus")}Add its link or a picture</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Write it yourself</a>`];
+  const paste = `<button class="btn light" data-act="paste" data-id="${r.id}">${icon("upload")}Paste text</button>`, write = `<button class="btn light" data-act="add" data-id="${r.id}">${icon("camera")}Upload photo</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Enter manually</a>`;
+  if (r.link && missed(r)) return ["Couldn't import recipe", WHY[missed(r).why === "video" && !helped ? "silent" : missed(r).why] || WHY.refused, `<button class="btn" data-act="refetch" data-id="${r.id}">Try again</button>${paste}${write}`];
+  if (r.link && !fetching.off && wants(r)) return ["Importing recipe", `The ingredients and steps are on their way from ${site(r)}.`, "", true];
+  if (r.link) return ["No details yet", `This fills itself in from ${site(r)} once the app is online. The preview can't open other websites.`, paste + write];
+  return ["No details yet", `Your Notion page has no link, ingredients or steps${r.from ? `. The recipe is in ${r.from}` : ""}.`, `<button class="btn" data-act="add" data-id="${r.id}">${icon("plus")}Add a link or photo</button><a class="btn light" href="#edit-${r.id}">${icon("edit")}Enter manually</a>`];
 };
 const nameOf = (link) => { const t = decodeURI(new URL(link).pathname).split("/").filter((x) => /[a-z]{3}/i.test(x)).pop() || new URL(link).hostname.replace(/^www\./, ""); return cap(t.replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").replace(/\b\d{5,}\b/g, "").replace(/\s+/g, " ").trim()) || "New recipe"; };
 // The window has the same fields as the first landing, so that one lets go of them until the window is closed.
@@ -703,9 +704,8 @@ const lend = () => document.querySelectorAll(".firsts [id]").forEach((x) => x.re
 $("#dlg").addEventListener("close", () => { if ($(".firsts")) render(); });
 function importDialog(r) {
   lend(); reel = null;
-  dialog(r ? "Add its link" : "Add a recipe", `<form class="importf bylink" data-id="${r ? r.id : ""}" novalidate><label class="fill"><b>Paste a link</b><input class="field" id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"></label><p class="oops" role="alert"></p><button class="btn">${icon("plus")}${r ? "Get the recipe" : "Add recipe"}</button></form>
-    ${dropBox(r ? r.id : "")}<p class="oops" id="photooops" role="alert"></p>
-    <div class="or"><button class="tag" data-act="paste" data-id="${r ? r.id : ""}">From my notes</button>${r ? "" : `<button class="tag" data-act="write">Write it yourself</button>`}</div>`);
+  dialog(r ? "Add a link" : "Add a recipe", `<form class="importf bylink" data-id="${r ? r.id : ""}" novalidate><label class="fill" for="from"><b>Paste link</b></label><div class="linkin"><input class="field" id="from" type="url" inputmode="url" enterkeyhint="go" placeholder="https://" autocomplete="off"><button class="go2" aria-label="Get this recipe" title="Get this recipe">${icon("right")}</button></div><p class="oops" role="alert"></p></form>
+    ${r ? "" : `<button class="btn multi" data-act="many">${icon("plus")}Add multiple recipes</button>`}<div class="tiles">${pictureTile(r)}</div><p class="oops" id="photooops" role="alert"></p><button class="link myself" data-act="paste" data-id="${r ? r.id : ""}">Write it myself</button>`);
   if (matchMedia("(hover:hover)").matches) $("#from").focus(); // on a phone the keyboard would cover the picture button
 }
 // Instagram and TikTok don't let other apps read their videos. A saved one can be read, so this says how, and takes it. The link stays with the recipe.
@@ -713,9 +713,9 @@ let reel = null;
 const reelOf = (link) => { const h = new URL(link).hostname; return /(^|\.)instagram\.com$/.test(h) ? "Instagram" : /(^|\.)tiktok\.com$/.test(h) ? "TikTok" : ""; };
 function reelDialog(link, r) {
   lend(); reel = link; const at = reelOf(link), id = r ? r.id : "";
-  dialog(helped ? "Save the video first" : "Take a screenshot first", `<p>${at} doesn't let other apps read its videos. ${helped ? "A saved one works." : "A picture of the caption works."}</p>
+  dialog(helped ? "Save the video first" : "Take a screenshot first", `<p>${at} doesn't let other apps read its videos. ${helped ? "A saved one works." : "A screenshot of the caption works."}</p>
     ${helped ? `<ol class="how2"><li><span>In ${at} on your phone, tap <b>Share</b>, then <b>${at === "TikTok" ? "Save video" : "Download"}</b>.</span></li><li><span>Add the video here.</span></li></ol>` : ""}${dropBox(id)}<p class="oops" id="photooops" role="alert"></p>
-    <p class="short">${helped ? "Can't save it? Add a screenshot of the caption, or paste its text." : "You can also paste the text."}</p><div class="again2"><button class="btn light" data-act="paste" data-id="${id}" data-link="${esc(link)}">Paste the text</button><a class="btn light" href="${esc(link)}" target="_blank" rel="noopener">Open in ${at}</a></div>`);
+    <p class="short">${helped ? "Can't save it? Add a screenshot of the caption, or paste its text." : "You can also paste the text."}</p><div class="again2"><button class="btn light" data-act="paste" data-id="${id}" data-link="${esc(link)}">Paste text</button><a class="btn light" href="${esc(link)}" target="_blank" rel="noopener">Open in ${at}</a></div>`);
 }
 $("#dlg").addEventListener("close", () => { reel = null; });
 const addAgain = (r) => (reel ? reelDialog(reel, r) : importDialog(r));
@@ -724,7 +724,10 @@ let helped = false, mailing = false; // mailing: the server can send invitations
 if (!window.claude?.use && /^http/.test(location.protocol)) fetch("/api/ready").then((r) => r.ok && r.json()).then((x) => { if (x?.mail === true) { mailing = true; if (/^#(friend-|settings-friends)/.test(location.hash)) render(); } if (x?.ready !== true) return; helped = true; const b = $(".firsts .shoot"); if (b) b.outerHTML = dropBox($("#any", b).dataset.id, $(".peeks", b)?.outerHTML); }).catch(() => {});
 // One place for pictures, videos and texts: what was dropped, pasted or chosen decides how it is read. It starts by itself, and closing the window stops it.
 const ANY = () => `image/*,${helped ? "video/*," : ""}text/plain,.txt,.md,.heic`, isFilm = (f) => /^video\//.test(f.type) || /\.(?:mov|mp4|m4v|webm)$/i.test(f.name), isPicture = (f) => /^image\//.test(f.type) || /\.hei[cf]$/i.test(f.name), isText = (f) => /^text\/(?:plain|markdown)/.test(f.type) || /\.(?:txt|md)$/i.test(f.name);
-const dropBox = (id, more = "") => `<label class="shoot">${more}<input type="file" id="any" data-id="${esc(id)}" accept="${ANY()}" multiple><span class="takes" aria-hidden="true">${icon("camera")}${helped ? icon("film") : ""}${icon("text")}</span><b><span class="fine">${helped ? "Drop a picture, a video or a text" : "Drop a picture or a text"}</span><span class="thumb">${helped ? "Add a picture or a video" : "Add a picture"}</span></b></label>`;
+const dropBox = (id, more = "") => `<label class="shoot">${more}<input type="file" id="any" data-id="${esc(id)}" accept="${ANY()}" multiple><span class="takes" aria-hidden="true">${icon("camera")}${helped ? icon("film") : ""}${icon("text")}</span><b><span class="fine">${helped ? "Drop a photo, video or text file" : "Drop a photo or text file"}</span><span class="thumb">${helped ? "Upload photo or video" : "Upload photo"}</span></b></label>`;
+// The same place as a tile in the window. Text has a tile of its own there, but a text dropped on this one is still read.
+const peek = (n) => `<span class="peek" aria-hidden="true"><img src="assets/me-${n}.svg" alt=""></span>`;
+const pictureTile = (r) => `<label class="shoot tile wide upbox"><input type="file" id="any" data-id="${r ? esc(r.id) : ""}" accept="${ANY()}" multiple><b>${helped ? "Upload photo or video" : "Upload photo"}</b><span class="does" aria-hidden="true">${icon("camera")}${helped ? icon("film") : ""}</span>${peek("round-purple")}</label>`;
 const anyBox = () => ($("#dlg").open ? $("#dlg #any") : $(".firsts #any"));
 const sorry = (t) => { $("#photooops").textContent = t; };
 function takeFiles(files, id) {
@@ -732,27 +735,30 @@ function takeFiles(files, id) {
   if (files.some(isPicture)) return void fromPhotos(files, id);
   if (film && helped) return void fromFilm(film, id);
   if (text) return void text.text().then((t) => takeText(t, id));
-  sorry(helped ? "This kind of file can't be read. Try a picture, a video or a text." : film ? "Videos can't be read yet. Try a picture or a text." : "This kind of file can't be read. Try a picture or a text.");
+  sorry(helped ? "This kind of file can't be read. Try a photo, video or text file." : film ? "Videos can't be read yet. Try a photo or text file." : "This kind of file can't be read. Try a photo or text file.");
 }
+// Apps share a link inside a sentence, like "Check out this recipe on ReciMe. https://...". Only the link counts then.
+const linkIn = (t) => { const all = [...new Set((String(t).match(/https?:\/\/[^\s"'<>]+/gi) || []).map((l) => l.replace(/[),.;!\]]+$/, "")))].filter(goodLink); return all.length === 1 ? all[0] : ""; };
 function takeText(text, id) { // a link is followed, anything else is searched for a recipe
   text = text.trim(); if (!text) return; const old = recipe(id); if (!/\s/.test(text) && goodLink(text)) return followLink(text, old);
-  const all = recipesFromText(text); if (all.length) return keepText({ ...all[0], all }, old, old?.link || reel || ""); pasteDialog(old, old?.link || reel || "", "No ingredients were found in this text. Put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = text;
+  const all = recipesFromText(text); if (all.length) return keepText({ ...all[0], all }, old, old?.link || reel || ""); if (linkIn(text)) return followLink(linkIn(text), old); pasteDialog(old, old?.link || reel || "", "No ingredients were found in this text. Put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = text;
 }
 function keepText(got, old, link = old?.link || "", more) { // a new recipe that is there already is only added when somebody says so
   if (got.all?.length > 1) return severalDialog(got.all, old, link, more);
-  const add = () => { const id = saveRecipe(old, got, link); if (more) store.change((s) => setUser(s, id, more)); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title || "Recipe"} added`); };
+  const add = () => { const id = saveRecipe(old, got, link); if (more) store.change((s) => setUser(s, id, more)); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe updated" : `${got.title || "Recipe"} added`); };
   const twin = !old && twinOf(got, link); if (twin) twinDialog(twin, add, "", { link, image: got.image }); else add();
 }
 // One page or picture with a few recipes: they are all ticked, except the ones that are there already.
 let several = null;
 function severalDialog(all, old, link, more) {
-  const list = all.map((r, i) => ({ ...r, title: r.title || `Recipe ${i + 1}` })).map((r) => { const twin = twinOf(r); return { r, twin, on: !twin || twin.r.id === old?.id }; }); several = { list, old, link, more };
-  dialog(`${list.length} recipes found`, `<div class="pick many">${list.map(({ r, twin, on }, i) => `<button class="mini" data-act="onemore" data-i="${i}" aria-pressed="${on}"><i class="tick">${icon("check")}</i><span>${esc(r.title)}<small>${twin && !on ? "Already in your recipes" : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}, ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}`}</small></span></button>`).join("")}</div><div class="bar"><button class="btn" data-act="addthese"></button></div>`); countThese();
+  const list = all.map((r, i) => ({ ...r, title: r.title || `Recipe ${i + 1}` })).map((r) => { const twin = twinOf(r, r.link); return { r, twin, on: !twin || twin.r.id === old?.id }; }); several = { list, old, link, more };
+  dialog(`${list.length} recipe${list.length === 1 ? "" : "s"} found`, `${list.length > 6 ? `<p class="manyall"><button class="link" data-act="allthese"></button></p>` : ""}<div class="pick many">${list.map(({ r, twin, on }, i) => `<button class="mini" data-act="onemore" data-i="${i}" aria-pressed="${on}"><i class="tick">${icon("check")}</i><span>${esc(r.title)}<small>${twin && !on ? "Already in your recipes" : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}, ${r.steps.length} step${r.steps.length === 1 ? "" : "s"}`}</small></span></button>`).join("")}</div><div class="bar"><button class="btn" data-act="addthese"></button></div>`); countThese();
 }
-const countThese = () => { const n = several.list.filter((x) => x.on).length, b = $("#dlg [data-act=addthese]"); b.disabled = !n; b.textContent = n ? `Add ${n} recipe${n === 1 ? "" : "s"}` : "Choose a recipe"; };
+const countThese = () => { const n = several.list.filter((x) => x.on).length, b = $("#dlg [data-act=addthese]"); b.disabled = !n; b.textContent = n ? `Add ${n} recipe${n === 1 ? "" : "s"}` : "Choose a recipe"; const all = $("#dlg [data-act=allthese]"); if (all) all.textContent = n ? "Deselect all" : "Select all"; };
 function addThese() {
   const { list, old, link, more } = several, on = list.filter((x) => x.on).map((x) => x.r); if (!on.length) return; several = null;
-  const into = old && (on.find((r) => bare(r.title) === bare(old.title)) || on[0]), ids = on.map((r) => { const id = saveRecipe(r === into ? old : null, r, link); if (more) store.change((s) => setUser(s, id, { ...more, unsure: r.unsure })); return id; });
+  const into = old && (on.find((r) => bare(r.title) === bare(old.title)) || on[0]), ids = [], draw = store.onchange; store.onchange = () => {}; // the page is drawn once, after the last one
+  try { for (const r of on) { const id = saveRecipe(r === into ? old : null, r, r.link || link); ids.push(id); if (more) store.change((s) => setUser(s, id, { ...more, unsure: r.unsure })); if (r.notes) store.change((s) => setUser(s, id, { notes: [{ id: newId(), text: r.notes, at: new Date().toISOString() }] })); } } finally { store.onchange = draw; } store.onchange();
   $("#dlg").close(); go(ids.length > 1 ? "#recipes" : `#recipe-${ids[0]}`); toast(ids.length > 1 ? `${ids.length} recipes added` : `${on[0].title} added`);
 }
 // The same link, the same name or the same ingredients.
@@ -764,12 +770,12 @@ function twinOf(got, link = "") {
 let anyway = null, spare = {};
 function twinDialog({ r, why }, add, news = "", extra = {}) {
   anyway = add; spare = extra; const own = r.of ? `Added by ${esc(whose(r.of).name)}` : "In your recipes";
-  dialog("You already have this recipe", `<p>${{ link: "It has the same link as this one.", name: "It has the same name as this one.", stuff: "It has the same ingredients as this one." }[why]}${news ? ` ${news}` : ""}</p><div class="pick twin"><a class="mini" href="#recipe-${esc(r.id)}" data-act="totwin">${pic(r)}<span>${esc(r.title)}<small>${own}</small></span>${icon("right")}</a></div><div class="again2"><button class="btn" data-act="close">Skip</button><button class="btn light" data-act="anyway">${icon("plus")}Add anyway</button>${extra.image && !r.image && !r.of ? `<button class="btn light" data-act="onlypic" data-id="${esc(r.id)}">${icon("camera")}Only take the picture</button>` : ""}</div>`);
+  dialog("Recipe already added", `<p>${{ link: "It has the same link as this one.", name: "It has the same name as this one.", stuff: "It has the same ingredients as this one." }[why]}${news ? ` ${news}` : ""}</p><div class="pick twin"><a class="mini" href="#recipe-${esc(r.id)}" data-act="totwin">${pic(r)}<span>${esc(r.title)}<small>${own}</small></span>${icon("right")}</a></div><div class="again2"><button class="btn" data-act="close">Skip</button><button class="btn light" data-act="anyway">${icon("plus")}Add anyway</button>${extra.image && !r.image && !r.of ? `<button class="btn light" data-act="onlypic" data-id="${esc(r.id)}">${icon("camera")}Only add the photo</button>` : ""}</div>`);
   $("#dlg .again2 .btn").focus();
 }
 async function fromFilm(file, id) {
   if (!file || photoStop) return; const old = recipe(id), stop = (photoStop = new AbortController());
-  dialog("Watching your video", `<div class="reading"><div class="shots film" data-n="1"><span>${icon("film")}</span><i></i></div><p role="status">Looking at the pictures and listening to the cook.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
+  dialog("Reading video", `<div class="reading"><div class="shots film" data-n="1"><span>${icon("film")}</span><i></i></div><p role="status">This can take a minute.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
   const say = (k, still) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; if (still && $(".film span")) $(".film span").innerHTML = `<img src="${still}" alt="">`; };
   try {
     const got = await askServer("video", await watchFilm(file, stop.signal, (k, still) => say(k * .7, still)), stop.signal); say(1); if (stop.signal.aborted) return;
@@ -781,19 +787,19 @@ let photoStop = null;
 async function fromPhotos(files, id) {
   files = [...files].filter(isPicture); if (!files.length || photoStop) return;
   const old = recipe(id), stop = (photoStop = new AbortController()), urls = files.slice(0, 3).map((f) => URL.createObjectURL(f));
-  dialog("Reading your picture", `<div class="reading"><div class="shots" data-n="${urls.length}">${urls.map((u) => `<span><img src="${u}" alt=""></span>`).join("")}<i></i></div><p role="status">Copying the ingredients and steps. The first time takes a little longer.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
+  dialog("Reading photo", `<div class="reading"><div class="shots" data-n="${urls.length}">${urls.map((u) => `<span><img src="${u}" alt=""></span>`).join("")}<i></i></div><p role="status">This can take a minute.</p><div class="how"><b></b></div><button class="btn light" data-act="close">Cancel</button></div>`);
   for (const i of document.querySelectorAll(".shots img")) i.onerror = () => { i.parentNode.innerHTML = icon("camera"); };
   try {
-    const got = await readPhotos(files, stop.signal, (k) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; }, helped ? () => { const p = $(".reading [role=status]"); if (p) p.textContent = "This looks handwritten or hard to read, so an online reader takes a look at it. That needs a moment."; } : null); if (stop.signal.aborted) return;
+    const got = await readPhotos(files, stop.signal, (k) => { const b = $(".how b"); if (b) b.style.transform = `scaleX(${k})`; }, helped ? () => { const p = $(".reading [role=status]"); if (p) p.textContent = "This is hard to read, so it may take a little longer."; } : null); if (stop.signal.aborted) return;
     photoStop = null; keepText(got, old, old?.link || reel || "", { photo: true, film: false, unsure: got.unsure });
-  } catch (e) { if (!stop.signal.aborted) { photoStop = null; if (e?.code === "text") { pasteDialog(old, old?.link || reel || "", "This is the text in your picture. Keep the ingredients and the steps, and put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = e.text; } else { addAgain(old); $("#photooops").textContent = e?.page && e.code !== "norecipe" ? serverWhy(e) : photoWhy(e?.page ? { code: "none2" } : e); } } }
+  } catch (e) { if (!stop.signal.aborted) { photoStop = null; if (e?.code === "text") { pasteDialog(old, old?.link || reel || "", "This is the text in your photo. Keep the ingredients and the steps, and put the word Ingredients above the ingredients and Method above the steps."); $("#pastebox").value = e.text; } else { addAgain(old); $("#photooops").textContent = e?.page && e.code !== "norecipe" ? serverWhy(e) : photoWhy(e?.page ? { code: "none2" } : e); } } }
   finally { urls.forEach((u) => URL.revokeObjectURL(u)); if (photoStop === stop) photoStop = null; }
 }
 $("#dlg").addEventListener("close", () => { photoStop?.abort(); photoStop = null; });
 // What was hard to read stays on the recipe until it is changed or said to be right.
-const unsureBox = (id) => { const l = store.state.user[id]?.unsure; return l?.length ? `<section class="unsure">${icon(store.state.user[id].film ? "film" : "camera")}<div><h2>Check these words</h2><p>They were hard to ${store.state.user[id].film ? "make out in your video" : "read in your picture"}: ${l.map((x) => `<b>${esc(x)}</b>`).join(", ")}.</p><div><a class="btn" href="#edit-${id}">${icon("edit")}Edit</a><button class="btn light" data-act="sure" data-id="${id}">It's right</button></div></div></section>` : ""; };
+const unsureBox = (id) => { const l = store.state.user[id]?.unsure; return l?.length ? `<section class="unsure">${icon(store.state.user[id].film ? "film" : "camera")}<div><h2>Check these words</h2><p>They were hard to ${store.state.user[id].film ? "make out in your video" : "read in your photo"}: ${l.map((x) => `<b>${esc(x)}</b>`).join(", ")}.</p><div><a class="btn" href="#edit-${id}">${icon("edit")}Edit</a><button class="btn light" data-act="sure" data-id="${id}">Confirm</button></div></div></section>` : ""; };
 function pasteDialog(r, link = "", why = "") {
-  dialog(r ? "Paste the recipe" : "Paste a recipe", `<form class="importf pasted" data-id="${r ? r.id : ""}" data-link="${esc(link)}">${why ? `<p class="why">${why}</p>` : ""}<label class="fill"><b>Recipe text</b>${goodLink(link) ? `<small><a href="${esc(link)}" target="_blank" rel="noopener">Open the recipe</a>, select the whole page, copy it and paste it here.</small>` : ""}<textarea id="pastebox" rows="9"></textarea></label><p class="oops" role="alert"></p><div class="bar"><button class="btn">Get the recipe</button></div></form>`);
+  dialog("Write it myself", `<form class="importf pasted" data-id="${r ? r.id : ""}" data-link="${esc(link)}">${why ? `<p class="why">${why}</p>` : ""}<label class="fill">${goodLink(link) ? `<small><a href="${esc(link)}" target="_blank" rel="noopener">Open the recipe</a>, select the whole page, copy it and paste it here.</small>` : ""}<textarea id="pastebox" class="field" rows="10" aria-label="The recipe" placeholder="Pancakes&#10;&#10;Ingredients&#10;2 eggs&#10;200 g flour&#10;&#10;Method&#10;Whisk it all together."></textarea></label><p class="oops" role="alert"></p><button class="btn">${r ? "Save" : "Add recipe"}</button></form>`);
   $("#pastebox").focus();
 }
 function saveRecipe(old, got, link = "") { // a recipe that is there already keeps its title, rating, notes and tags
@@ -802,22 +808,32 @@ function saveRecipe(old, got, link = "") { // a recipe that is there already kee
   store.change((s) => setUser(s, id, { edit: { ...s.user[id]?.edit, ...form }, miss: null, auto: false, got: !!(got.ingredients.length || got.steps.length), ...(got.image && !old?.image ? { image: got.image } : {}), ...(old ? {} : { made: true, at: new Date().toISOString() }) }));
   delete view.serves[id]; delete view.typed?.[id]; return id;
 }
+// Only a title, only ingredients or only text is a recipe too. Lines go under the heading they stand below, and without one a line with an amount is an ingredient.
+function roughly(text, old) {
+  const ls = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean); if (!ls.length) return null;
+  const head = (l) => { const t = l.replace(/[:*#_]/g, "").trim(); return t.length > 30 ? "" : HEAD.ingredients.test(t) ? "ingredients" : HEAD.steps.test(t) ? "steps" : ""; }, numbered = /^\d+\s*[.)]\s+/, amount = (l) => !numbered.test(l) && /^(?:[-•*]\s*)?[\d¼½¾⅓⅔⅛]/.test(l);
+  const got = { title: "", ingredients: [], steps: [] }; let at = "", last = ""; if (!old && !head(ls[0]) && !amount(ls[0]) && !numbered.test(ls[0]) && ls[0].length < 90) got.title = ls.shift().replace(/^#+\s*/, "");
+  for (const l of ls) { const h = head(l); if (h) at = h; else got[last = at || (amount(l) || (last === "ingredients" && l.split(" ").length < 5 && !/[.!?]$/.test(l)) ? "ingredients" : "steps")].push(l.replace(numbered, "").replace(/^[-•*]\s+/, "")); }
+  const had = (old && store.state.user[old.id]?.edit) || {}; for (const k of ["ingredients", "steps"]) if (!got[k].length && had[k]) got[k] = had[k].split("\n");
+  return got;
+}
 function importRecipe(f) {
   const old = recipe(f.dataset.id), oops = (t) => { $(".oops", f).textContent = t; };
   if (f.matches(".pasted")) {
-    const all = recipesFromText($("#pastebox").value); if (!all.length) return oops("No ingredients found in this text. Copy the part with the ingredients too.");
+    const all = recipesFromText($("#pastebox").value); if (!all.length && linkIn($("#pastebox").value)) return void followLink(linkIn($("#pastebox").value), old); if (!all.length || (all.length === 1 && !all[0].steps.length)) { const got = roughly($("#pastebox").value, old); if (!got) { $("#pastebox").focus(); return oops("Enter a recipe first."); } return keepText(got, old, f.dataset.link); }
     return keepText({ ...all[0], all }, old, f.dataset.link);
   }
-  let link = $("#from").value.trim(); if (!link) { $("#from").focus(); return oops("Paste a link first."); }
+  let link = $("#from").value.trim(); if (!link) { $("#from").focus(); return oops("Paste a link first."); } if (/\s/.test(link)) link = linkIn(link) || link;
   if (!/^\w+:/.test(link) && /^[^\s/]+\.[a-z]{2,}(?:[/?#]|$)/i.test(link)) link = `https://${link}`; if (!goodLink(link)) return oops(WHY.link); followLink(link, old);
 }
 // The same page can be linked with or without www, a slash at the end and the tail that newsletters add.
 const page = (l) => { try { const u = new URL(sourceOf(l)); for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|igsh?|si$)/.test(k)) u.searchParams.delete(k); return (u.hostname.replace(/^(www|m)\./, "") + u.pathname.replace(/\/+$/, "") + u.search).toLowerCase(); } catch { return l; } };
 const askPage = async (link, signal) => { const res = await fetch(`/api/import?url=${encodeURIComponent(link)}`, { signal }), got = await res.json(); return { got, why: got.error || (res.ok ? "" : "refused") }; };
+const { bringMany } = bringFrom({ $, esc, icon, dialog, severalDialog, askPage, page, bare, WHY, fetching }); // "Add multiple recipes". Its Settings page, bringPage, is put aside for now
 function keepPhoto(id, url, fresh) { const r = recipe(id); if (!r || r.of || (r.image && !fresh) || !/^https:\/\/[^\s"'<>()\\]+$/.test(url || "")) return false; store.change((s) => setUser(s, id, { image: url })); return true; } // a photo that is there only makes way for one from a new link
 // The photo of a recipe that has its text already. A new link reloads it, and a recipe with a link and no photo looks for one when it is opened.
 const photos = new Map(); // recipe: { link, on } while it is being looked for, and after a site didn't answer
-const shot1 = (r) => { const p = photos.get(r.id), now = p?.link === r.link && p; return now ? pic(r).replace(/^<div class="pic/, `<div class="pic ${now.on ? "coming" : "lost"}`).replace(/<\/div>$/, now.on ? `<p role="status">Getting the picture</p></div>` : `<button class="btn" data-act="rephoto" data-id="${esc(r.id)}">Get the picture again</button></div>`) : pic(r); };
+const shot1 = (r) => { const p = photos.get(r.id), now = p?.link === r.link && p; return now ? pic(r).replace(/^<div class="pic/, `<div class="pic ${now.on ? "coming" : "lost"}`).replace(/<\/div>$/, now.on ? `<p role="status">Loading photo</p></div>` : `<button class="btn" data-act="rephoto" data-id="${esc(r.id)}">Reload photo</button></div>`) : pic(r); };
 // When a recipe comes from a video, the player takes the place of its picture. The picture stays on the cards, and shows until the player is there.
 const videoOf = (r) => (playerOf(r.link) ? led.get(r.link) || r.link : "");
 const film = (r) => {
@@ -859,9 +875,9 @@ async function photoFrom(id, link, asked) {
   }
   if (gone()) return; const r = recipe(id); if (!r || r.link !== link) return void photos.delete(id); if (playerOf(videoOf(r))) asked = false; // the page shows its video, so a missing picture is no news
   view.calm = true; try {
-  if (got?.image) { photos.delete(id); if (keepPhoto(id, got.image, fresh) && asked) toast("Picture added"); }
-  else if (["refused", "slow", "down", "offline"].includes(why)) { mine.on = false; if (asked) toast(why === "offline" ? "Cook Book can't be reached, so there is no picture yet" : `${new URL(link).hostname.replace(/^www\./, "")} didn't let the app in this time`); }
-  else { photos.delete(id); store.change((s) => setUser(s, id, { nophoto: link })); if (asked) toast("There is no picture on that page"); }
+  if (got?.image) { photos.delete(id); if (keepPhoto(id, got.image, fresh) && asked) toast("Photo added"); }
+  else if (["refused", "slow", "down", "offline"].includes(why)) { mine.on = false; if (asked) toast(why === "offline" ? "Cook Book can't be reached, so there is no photo yet" : `${new URL(link).hostname.replace(/^www\./, "")} didn't let the app in this time`); }
+  else { photos.delete(id); store.change((s) => setUser(s, id, { nophoto: link })); if (asked) toast("There is no photo on that page"); }
   } finally { view.calm = false; }
   paintShot(id);
 }
@@ -872,7 +888,7 @@ async function followLink(link, old, sure) {
   const same = RECIPES.find((x) => x.link && page(x.link) === page(link) && x.id !== old?.id), only = !sure && same && !empty(same);
   if (only && (same.image || same.of || window.claude?.use)) return twinDialog({ r: same, why: "link" }, () => void followLink(link, old, true));
   if (same && empty(same)) old ??= same; if (!only && reelOf(link)) return reelDialog(link, old); const stop = (photoStop = new AbortController());
-  dialog(only ? "Getting the photo" : "Getting the recipe", `<div class="busy2"><img src="${faceSrc()}" alt=""><p role="status">Reading ${esc(new URL(link).hostname.replace(/^www\./, ""))}</p><button class="btn light" data-act="close">Cancel</button></div>`);
+  dialog(only ? "Loading photo" : "Importing recipe", `<div class="busy2"><img src="${faceSrc()}" alt=""><p role="status">Reading ${esc(new URL(link).hostname.replace(/^www\./, ""))}</p><button class="btn light" data-act="close">Cancel</button></div>`);
   const long = setTimeout(() => { const t = $("#dlg .busy2 p"); if (t && !stop.signal.aborted) t.textContent = "This page is slow. Still reading."; }, 5000);
   let got = null, why = window.claude?.use ? "preview" : "";
   if (!why) try { ({ got, why } = await askPage(link, stop.signal)); } catch { why = "offline"; }
@@ -884,12 +900,12 @@ async function followLink(link, old, sure) {
   const whole = (r) => ({ ...r, ingredients: (r.ingredients || []).map(String), steps: (r.steps || []).map(String) }), all = Array.isArray(got.all) ? got.all.map(whole) : [];
   try { if (goodLink(got.link) && new URL(got.link).hostname !== new URL(link).hostname) link = got.link; } catch {} // a short link from a share button: keep the page it leads to
   got = { ...whole(got), title: got.title || nameOf(link) }; if (all.length > 1) return severalDialog(all, old, link);
-  if (!sure) return keepText(got, old, link); const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe filled in" : `${got.title} added`);
+  if (!sure) return keepText(got, old, link); const id = saveRecipe(old, got, link); $("#dlg").close(); go(`#recipe-${id}`); toast(old ? "Recipe updated" : `${got.title} added`);
 }
 function failDialog(link, old, why) {
   const id = old ? old.id : "", again = ["refused", "offline", "missing", "slow", "down"].includes(why), at = `data-id="${id}" data-link="${esc(link)}"`, b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" ${at}>${ic ? icon(ic) : ""}${label}</button>`;
   const the = (t) => plain(t).replace(/[^a-z0-9]+/g, " ").trim().replace(/^(?:the|les?|la|l|un|une|el|los|las|una|der|die|das) /, ""), same = !old && again && RECIPES.find((r) => !empty(r) && the(r.title) === the(nameOf(link)));
-  dialog("No recipe came through", `<div class="failed" role="alert"><img src="${faceSrc()}" alt=""><p>${WHY[why === "video" && !helped ? "silent" : why] || WHY.refused}</p>${old ? "" : same ? "<p>You already have a recipe with this name.</p>" : "<p>Nothing was added to your recipes.</p>"}</div>${same ? `<div class="pick twin"><a class="mini" href="#recipe-${esc(same.id)}" data-act="totwin">${pic(same)}<span>${esc(same.title)}</span>${icon("right")}</a></div>` : ""}<div class="again2">${again ? b("relink", "", "Try again", true) : ""}${why === "video" && helped ? b("add", "film", "Add the video", true) + b("paste", "text", "Paste the text") : b("paste", "text", "Paste the text", !again) + b("add", "camera", "From a picture")}</div>`);
+  dialog("Couldn't import recipe", `<div class="failed" role="alert"><img src="${faceSrc()}" alt=""><p>${WHY[why === "video" && !helped ? "silent" : why] || WHY.refused}</p>${old ? "" : same ? "<p>You already have a recipe with this name.</p>" : "<p>Nothing was added to your recipes.</p>"}</div>${same ? `<div class="pick twin"><a class="mini" href="#recipe-${esc(same.id)}" data-act="totwin">${pic(same)}<span>${esc(same.title)}</span>${icon("right")}</a></div>` : ""}<div class="again2">${again ? b("relink", "", "Try again", true) : ""}${why === "video" && helped ? b("add", "film", "Add the video", true) + b("paste", "text", "Paste text") : b("paste", "text", "Paste text", !again) + b("add", "camera", "Upload photo")}</div>`);
   $("#dlg .again2 .btn").focus();
 }
 // Where a recipe is planned in the seven days from today.
@@ -897,7 +913,7 @@ const nextDays = () => [...Array(7).keys()].map((i) => { const t = new Date(); t
 const plannedFor = (id) => nextDays().flatMap((day) => MEALS.flatMap((meal) => (store.state.plan[day]?.[meal] || []).map((x, index) => ({ id: x.id, day, meal, index })))).filter((x) => x.id === id);
 function planDialog(id) {
   const mine = plannedFor(id), at = (day, meal) => mine.some((x) => x.day === day && x.meal === meal);
-  dialog(`Plan ${esc(recipe(id).title)}`, `<div class="slots">${nextDays().map((k, i) => `<div><b>${i ? dayName(k, { weekday: "long" }) : "Today"} <small>${dayName(k, { day: "numeric", month: "short" })}</small></b>${MEALS.map((m) => { const on = at(k, m), other = (store.state.plan[k]?.[m] || []).filter((x) => x.id !== id && recipe(x.id)).map((x) => recipe(x.id).title); return `<button class="tag ${on ? "on" : ""}" data-act="planset" data-id="${id}" data-day="${k}" data-meal="${m}" aria-pressed="${on}" ${other.length ? `title="Also planned: ${esc(other.join(", "))}"` : ""}>${m}${icon(on ? "check" : "plus")}</button>`; }).join("")}</div>`).join("")}</div><div class="bar"><button class="btn" data-act="close">Done</button><a class="btn light" href="#planner" data-act="toplan">See the week</a></div>`);
+  dialog(`Plan ${esc(recipe(id).title)}`, `<div class="slots">${nextDays().map((k, i) => `<div><b>${i ? dayName(k, { weekday: "long" }) : "Today"} <small>${dayName(k, { day: "numeric", month: "short" })}</small></b>${MEALS.map((m) => { const on = at(k, m), other = (store.state.plan[k]?.[m] || []).filter((x) => x.id !== id && recipe(x.id)).map((x) => recipe(x.id).title); return `<button class="tag ${on ? "on" : ""}" data-act="planset" data-id="${id}" data-day="${k}" data-meal="${m}" aria-pressed="${on}" ${other.length ? `title="Also planned: ${esc(other.join(", "))}"` : ""}>${m}${icon(on ? "check" : "plus")}</button>`; }).join("")}</div>`).join("")}</div><div class="bar"><button class="btn" data-act="close">Done</button><a class="btn light" href="#planner" data-act="toplan">View week</a></div>`);
 }
 function dialog(title, body) {
   const t = $("#toast"); document.body.append(t); $("#dlg").classList.remove("wide"); // a message over an open dialog lives inside it
@@ -924,7 +940,7 @@ function sheet(r, n, withNotes) {
 const printing = (d) => [anyRecipe(d.id), view.serves[d.id] || anyRecipe(d.id).serves || 2, view.paper !== false];
 function printDialog(id) {
   const r = anyRecipe(id), has = notesOf(r, userOf(store.state, r)).length;
-  dialog("Print recipe", `<div class="paper"><div>${sheet(...printing({ id }))}</div></div><div class="bar">${has ? `<button class="switch" role="switch" data-act="papernotes" data-id="${id}" aria-checked="${view.paper !== false}"><i></i>With notes</button>` : ""}<button class="btn" data-act="printnow" data-id="${id}">${icon("print")}${framed ? "Save to print" : "Print"}</button></div>${framed ? `<p class="hint">You get a file. Open it and the print window comes up.</p>` : ""}`);
+  dialog("Print recipe", `<div class="paper"><div>${sheet(...printing({ id }))}</div></div><div class="bar">${has ? `<button class="switch" role="switch" data-act="papernotes" data-id="${id}" aria-checked="${view.paper !== false}"><i></i>With notes</button>` : ""}<button class="btn" data-act="printnow" data-id="${id}">${icon("print")}${framed ? "Save PDF" : "Print"}</button></div>${framed ? `<p class="hint">Open the saved file to print it.</p>` : ""}`);
   const p = $("#dlg .paper"); p.firstElementChild.style.zoom = (p.clientWidth - (p.clientWidth > 380 ? 40 : 20)) / 794; // the whole width of the page
 }
 const dataUrl = async (src) => { const b = await (await fetch(src)).blob(); return new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }); };
@@ -954,25 +970,25 @@ function cardOf(r, n) {
 }
 let shot = null; // what is on show: { id, blob: the PDF, png: its picture when it isn't long, urls: of the strips it is drawn in }
 const dropShot = () => { shot?.urls.forEach((u) => URL.revokeObjectURL(u)); shot = null; };
-const SENDS = [["photo", "With picture"], ["card", "No picture"], ["text", "Text only"]];
+const SENDS = [["photo", "PDF"], ["text", "Text only"]];
 async function sendDialog(id, as = view.sendAs || "photo") {
-  const [r, n] = printing({ id }), b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" data-id="${id}">${icon(ic)}${label}</button>`;
+  const [r, n] = printing({ id }), b = (act, ic, label) => `<button class="btn light" data-act="${act}" data-id="${id}">${icon(ic)}${label}</button>`;
   const kept = $("#dlg").open && $("#dlg #ways"); view.sendAs = as; dropShot();
-  if (!kept) dialog("Share recipe", `${sendBox(id)}${linkRow(id)}<div class="seg sendas" role="group" aria-label="Share it">${SENDS.map(([k, l]) => `<button data-act="sendas" data-id="${id}" data-k="${k}">${l}</button>`).join("")}</div><div class="paper shot1"></div><div class="bar" id="ways"></div>`);
+  if (!kept) dialog(`Share “${esc(r.title)}”`, `${sendBox(id)}${linkRow(id)}<section class="copyof"><div><h3>Send a copy</h3><div class="seg sendas" role="group" aria-label="Send a copy">${SENDS.map(([k, l]) => `<button data-act="sendas" data-id="${id}" data-k="${k}">${l}</button>`).join("")}</div></div><div class="paper shot1"></div><div id="ways"></div></section><div class="bar shareend">${id.startsWith("theirs-") ? "" : `<button class="btn light" data-act="reclink" data-id="${esc(id)}">${icon("link")}Copy link</button>`}<button class="btn" data-act="close">Done</button></div>`);
   for (const x of document.querySelectorAll("#dlg .sendas button")) x.setAttribute("aria-pressed", x.dataset.k === as);
   const box = $("#dlg .shot1"), here = () => box.isConnected && view.sendAs === as && $("#dlg").open; box.scrollTop = 0;
-  const ways = (html) => { $("#ways").innerHTML = html; if (!kept) $("#ways .btn")?.focus({ preventScroll: true }); };
+  const ways = (html) => { $("#ways").innerHTML = html; };
   if (as === "text") {
     const direct = !framed && navigator.share; box.removeAttribute("aria-busy"); box.innerHTML = `<div class="astext" tabindex="0" role="region" aria-label="Recipe as text">${esc(recipeText(r, n))}</div>`;
-    return ways(`${direct ? b("sendtext", "share", "Share text", true) : ""}${b("copyrecipe", "copy", "Copy text", !direct)}`);
+    return ways(`${direct ? b("sendtext", "share", "Share text") : ""}${b("copyrecipe", "copy", "Copy text")}`);
   }
   if (!$("img", box)) box.innerHTML = "<p>Making the PDF…</p>"; box.setAttribute("aria-busy", "true"); // the picture before stays until the new one is there
-  let page, blob, lost = false; try { page = await recipePage({ ...cardOf(r, n), ...(as === "card" ? { photo: null } : {}), lost: () => { lost = true; } }); blob = await recipePdf(page, r.title); } catch (e) { console.error("picture", e); blob = null; }
+  let page, blob, lost = false; try { page = await recipePage({ ...cardOf(r, n), ...(r.image ? {} : { photo: null }), spare: null, lost: () => { lost = true; } }); blob = await recipePdf(page, r.title); } catch (e) { console.error("picture", e); blob = null; }
   if (!here()) return; box.removeAttribute("aria-busy");
   if (!blob) { box.innerHTML = "<p>The PDF could not be made here. You can still share the recipe as text.</p>"; return ways(""); }
-  shot = { id, blob, png: page.png, urls: page.strips.map((p) => URL.createObjectURL(p.jpeg)) }; box.innerHTML = `<div class="onepage" role="img" aria-label="${esc(r.title)}">${shot.urls.map((u) => `<img src="${u}" alt="">`).join("")}</div>`; if (lost) toast("That site doesn't share its photo, so your character took its place");
+  shot = { id, blob, png: page.png, urls: page.strips.map((p) => URL.createObjectURL(p.jpeg)) }; box.innerHTML = `<div class="onepage" role="img" aria-label="${esc(r.title)}">${shot.urls.map((u) => `<img src="${u}" alt="">`).join("")}</div>`; if (lost) toast("That site doesn't share its photo, so the PDF comes without it");
   const direct = !framed && navigator.canShare?.({ files: [pdfOf(r)] });
-  ways(`${direct ? b("sendshot", "share", "Share PDF", true) : ""}${b("saveshot", "down", "Save PDF", !direct)}${shot.png ? b("copyshot", "copy", "Copy picture") : ""}`);
+  ways(`${direct ? b("sendshot", "share", "Share PDF") : ""}${b("saveshot", "down", "Save PDF")}${shot.png ? b("copyshot", "copy", "Copy photo") : ""}`);
 }
 const pdfOf = (r) => new File([shot.blob], fileName(r, "pdf"), { type: "application/pdf" });
 const fileName = (r, end) => `${plain(r.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "recipe"}.${end}`;
@@ -988,18 +1004,18 @@ const stepOf = (sel) => { const v = $(sel).dataset.v; return v === "" ? null : v
 // The first press on Save puts a recipe in the favourites at once. From then on it opens this list, to put it in cookbooks too.
 function saveDialog(id) {
   const row = (attrs, rs, name, has) => `<button class="mini" ${attrs} data-id="${esc(id)}" aria-pressed="${has}">${cover(rs)}<span>${name}<small>${count(rs.length)}</small></span><i class="tick">${icon("check")}</i></button>`;
-  dialog("Save in", `<button class="btn light newin" data-act="newbook" data-id="${esc(id)}">${icon("plus")}New cookbook</button><div class="pick many saves">${row('data-act="fav"', favourites(), "Favourite recipes", !!store.state.user[id]?.fav)}${openBooks().map(([k, b]) => row(`data-act="inbook" data-book="${esc(k)}" data-from="recipe"`, recipesIn(b), esc(b.name), b.recipes.includes(id))).join("")}</div><div class="bar"><button class="btn" data-act="close">Done</button></div>`);
+  dialog("Save in", `<button class="btn light newin" data-act="newbook" data-id="${esc(id)}">${icon("plus")}New cookbook</button><div class="pick many saves">${row('data-act="fav"', favourites(), "Favourite recipes", !!store.state.user[id]?.fav)}${openBooks().filter(([, b]) => !fromLink(id) || !openBook(b) || b.recipes.includes(id)).map(([k, b]) => row(`data-act="inbook" data-book="${esc(k)}" data-from="recipe"`, recipesIn(b), esc(b.name), b.recipes.includes(id))).join("")}</div><div class="bar"><button class="btn" data-act="close">Done</button></div>`);
 }
 const ticked = (b, has, n) => { b.setAttribute("aria-pressed", has); $("small", b).textContent = count(n); };
 function fillDialog(book) {
   const b = booksOf(store.state)[book], top = $("#dlg").scrollTop;
   const q = $("#fillq")?.dataset.book === book ? $("#fillq").value : "";
-  dialog(`Add to ${esc(b.name)}`, `<div class="fillq"><label>${icon("search")}<input id="fillq" type="search" data-book="${esc(book)}" autocomplete="off" value="${esc(q)}" placeholder="Search your recipes and your friends'" aria-label="Search your recipes and your friends'"></label></div><div id="fills" aria-live="polite">${fills(book, q)}</div>`);
+  dialog(`Add to ${esc(b.name)}`, `<div class="fillq"><label>${icon("search")}<input id="fillq" type="search" data-book="${esc(book)}" autocomplete="off" value="${esc(q)}" placeholder="Search my recipes and my friends'" aria-label="Search my recipes and my friends'"></label></div><div id="fills" aria-live="polite">${fills(book, q)}</div>`);
   $("#dlg").scrollTop = top; if (matchMedia("(hover:hover)").matches) $("#fillq").focus({ preventScroll: true });
 }
 // Yours first. What friends have stands apart, with their badge, and comes with a copy of your own.
 function fills(book, q) {
-  const b = booksOf(store.state)[book], fits = searchFor(q, RECIPES), inTitle = (r) => fits(r)?.at < 10, first = (all, of) => (q.trim() ? [...all.filter((x) => inTitle(of(x))), ...all.filter((x) => !inTitle(of(x)))] : all), mine = first(findRecipes(RECIPES, q), (r) => r), guests = recipesIn(b).filter((r) => r.theirs && inTitle(r)), theirs = first(findTheirs(store.state, q, {}).filter((x) => !b.recipes.includes(x.r.id) || recipe(x.r.id)), (x) => x.r), cut = q.trim() && theirs.length && mine.length > 7 && view.allMine !== q ? 5 : 1e6, by = (r) => store.state.user[r.id]?.by;
+  const b = booksOf(store.state)[book], fits = searchFor(q, RECIPES), inTitle = (r) => fits(r)?.at < 10, first = (all, of) => (q.trim() ? [...all.filter((x) => inTitle(of(x))), ...all.filter((x) => !inTitle(of(x)))] : all), mine = first(findRecipes(RECIPES, q).filter((r) => !openBook(b) || !fromLink(r.id) || b.recipes.includes(r.id)), (r) => r), guests = recipesIn(b).filter((r) => r.theirs && inTitle(r)), theirs = first(findTheirs(store.state, q, {}).filter((x) => !b.recipes.includes(x.r.id) || recipe(x.r.id)), (x) => x.r), cut = q.trim() && theirs.length && mine.length > 7 && view.allMine !== q ? 5 : 1e6, by = (r) => store.state.user[r.id]?.by;
   const row = (r, has, attrs, sub) => `<button class="mini" ${attrs} data-book="${esc(book)}" aria-pressed="${has}">${pic(r)}<span>${esc(r.title)}${sub}</span>${icon(has ? "check" : "plus")}</button>`;
   const inside = guests.length ? `<section><h3>Added by others <small>${guests.length}</small></h3><div class="pick">${guests.map((r) => row(r, true, `data-act="inbook" data-id="${esc(r.id)}"`, `<small class="who2">${dot(r.theirs.f)}${esc(r.theirs.f.name)}</small>`)).join("")}</div></section>` : "";
   if (!mine.length && !theirs.length && !guests.length) return `<p class="none">Nothing found for "${esc(q)}".</p>`;
@@ -1045,7 +1061,7 @@ function tagDialog(id, editing = !id) {
   };
   dialog(editing ? "Edit tags" : "Tags", `<div class="tagger ${editing ? "editing" : ""}">${editing ? `<div class="tagbar"><button class="btn" data-act="tagform" data-id="${id || ""}">${icon("plus")}Create new tag</button></div>` : `<form class="tagf" data-id="${id}"><label class="field">${icon("search")}<input id="newtag" maxlength="24" autocomplete="off" aria-label="Find or add a tag" placeholder="Find a tag or add a new one"></label></form><div id="mktag" aria-live="polite"></div>`}
     ${Object.entries(GROUPS).map(([g, name]) => `<section data-zone="${g}"><h3>${name}</h3><div class="tags">${tagsIn(g).map((t) => chip(g, t)).join("")}${editing ? `<button class="addin" data-act="tagform" data-id="${id || ""}" data-g="${g}" aria-label="New tag in ${name}" title="New tag in ${name}">${icon("plus")}</button>` : ""}</div></section>`).join("")}</div>
-    ${editing ? `<div class="binzone" data-zone="bin" aria-hidden="true">${icon("trash")}Drop here to delete</div>` : ""}
+    ${editing ? `<div class="binzone" data-zone="bin" aria-hidden="true">${icon("trash")}Drop to delete</div>` : ""}
     <div class="bar tagend">${editing ? "" : `<button class="btn light" data-act="tags" data-id="${id}" data-edit="1">${icon("edit")}Edit tags</button>`}<button class="btn" data-act="${editing && id ? "tags" : "close"}" data-id="${id || ""}">Done</button></div>`);
   box.classList.add("wide"); box.scrollTop = top; if (typed) { $("#newtag").value = typed; siftTags(); }
 }
@@ -1060,7 +1076,7 @@ function siftTags() {
 function tagForm(d) {
   const f = view.tag, c = f.colour ? inkOf(f.colour) : f.g === "theme" ? (colourTag(f.t || f.name), LOOK[f.t || f.name]) : null;
   const uses = f.t ? RECIPES.filter((x) => (x.tags[f.from] || []).includes(f.t)).length : 0;
-  dialog(f.t ? "Edit tag" : "New tag", `<form class="tagone"><div class="seen"><span class="tag" ${paint(c)}>${esc(f.name || "New tag")}</span>${f.t ? `<small>${uses ? `On ${count(uses)}` : "Not used yet"}</small>` : ""}</div>
+  dialog(f.t ? "Edit tag" : "New tag", `<form class="tagone"><div class="seen"><span class="tag" ${paint(c)}>${esc(f.name || "New tag")}</span>${f.t ? `<small>${uses ? `On ${count(uses)}` : "No recipes yet"}</small>` : ""}</div>
     <label class="fill"><b>Name</b><input class="field" id="tagname" maxlength="24" autocomplete="off" value="${esc(f.name)}"></label><p class="oops" role="alert"></p>
     <h3 id="tc">Colour</h3><div class="swatches" role="group" aria-labelledby="tc">${f.g === "theme" ? "" : `<button type="button" class="blank" data-act="tagcolour" data-k="" aria-pressed="${!f.colour}" aria-label="No colour" title="No colour"></button>`}${Object.entries(PALETTE).map(([k, [n, b, t]]) => `<button type="button" style="--c:var(--${b});--t:var(--${t})" data-act="tagcolour" data-k="${k}" aria-pressed="${f.colour === k}" aria-label="${n}" title="${n}">A</button>`).join("")}</div>
     <h3 id="tg">Category</h3><div class="tags" role="group" aria-labelledby="tg">${Object.entries(GROUPS).map(([g, name]) => `<button type="button" class="tag ${g === f.g ? "on" : ""}" data-act="tagplace" data-g="${g}" aria-pressed="${g === f.g}">${name}</button>`).join("")}</div>
@@ -1079,19 +1095,29 @@ function openMenu(b) {
   const m = $("#menu"), here = route()[0], box = b.getBoundingClientRect();
   m.innerHTML = `<p>${esc(profile().name)}</p>${[["cook", "user", "My cook page"], ["cookbooks", "book", "Cookbooks"], ["planner", "calendar", "Week planner"], ["list", "cart", "Shopping list"], ["seasons", "sun", "Seasonal calendar"], 0, ["settings", "sliders", "Settings"]].map((x) => x ? `<a href="#${x[0]}" ${here === x[0] ? 'aria-current="page"' : ""}>${icon(x[1])}${x[2]}</a>` : "<hr>").join("")}<button type="button" class="danger" data-act="logout">${icon("logout")}Log out</button>`;
   m.style.top = `${box.bottom + 8}px`; m.style.right = `${Math.max(16, document.documentElement.clientWidth - box.right)}px`;
-  m.style.removeProperty("--from"); m.setAttribute("aria-label", "Your menu"); m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("a", m).focus({ preventScroll: true });
+  m.style.removeProperty("--from"); m.setAttribute("aria-label", "My menu"); m.hidden = false; view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("a", m).focus({ preventScroll: true });
 }
 // The ... of a recipe: what is done with the whole of it.
 const dots3 = (id) => `<button class="ia dots3" data-act="dots" data-id="${esc(id)}" aria-label="More" title="More" aria-haspopup="true" aria-expanded="false">${icon("dots")}</button>`;
 function openDots(b, id) {
   const r = anyRecipe(id);
-  popMenu(b, [["send", "share", "Share"], ...(empty(r) ? [] : [["print", "print", "Print"], ...(helped ? [["translate", "globe", "Translate"]] : [])]), ...(id.startsWith("theirs-") ? [] : [["bin", "trash", "Delete recipe"]])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}" ${act === "bin" ? 'class="danger"' : ""}>${icon(ic)}${l}</button>`).join(""));
+  popMenu(b, [...(mayShare(id) ? [["send", "share", "Share"]] : []), ...(empty(r) ? [] : [...(mayPrint(id) ? [["print", "print", "Print"]] : []), ...(helped ? [["translate", "globe", "Translate"]] : [])]), ...(id.startsWith("theirs-") ? [] : [["bin", "trash", "Delete recipe"]])].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(id)}" ${act === "bin" ? 'class="danger"' : ""}>${icon(ic)}${l}</button>`).join(""));
 }
 function popMenu(b, html) {
   const m = $("#menu"), box = b.getBoundingClientRect(), w = document.documentElement.clientWidth, right = Math.min(Math.max(16, w - box.right - 200), w - 286); m.innerHTML = html;
   m.hidden = false; const high = m.offsetHeight; m.style.top = `${box.bottom + 16 + high > innerHeight ? Math.max(8, box.top - high - 8) : box.bottom + 8}px`; m.style.right = `${right}px`; m.style.setProperty("--from", `${box.left + box.width / 2 - (w - right - 270)}px`); m.setAttribute("aria-label", "More");
   view.menuAt = scrollY; b.setAttribute("aria-expanded", "true"); $("button", m).focus({ preventScroll: true });
 }
+// A friend's recipe is theirs to pass on. It can be shared from here once they sent it to me, it is in a cookbook we share, or I saved it myself.
+// One that came with a link is only for reading and cooking. A copy of it stays private too: "by" remembers the link (passKey).
+const fromLink = (id) => /^l[0-9a-f]{32}$/.test(recipe(id)?.by?.person || ""), openBook = (b) => !!b.of || (b.with || []).length > 0;
+const stays = () => toast("This recipe came from a link, so it can't be shared");
+const mayShare = (id) => {
+  if (!id.startsWith("theirs-")) return !!recipe(id) && !fromLink(id); const x = friendRecipe(store.state, id.slice(7)); if (!x) return false; const { f, r } = x;
+  return !f.link && (!!myCopy(store.state, f, r) || guestRecipe(r.id)?.f.id === f.id || handed.some((h) => h.kind === "recipe" && h.from === f.id && h.item === r.id));
+};
+// Printing asks for the same, but a recipe that came with a link was sent to me, so that one can be printed.
+const mayPrint = (id) => (id.startsWith("theirs-") ? mayShare(id) || !!friendRecipe(store.state, id.slice(7))?.f.link : !!recipe(id));
 const anyRecipe = (id) => (id.startsWith("theirs-") ? friendRecipe(store.state, id.slice(7))?.r : recipe(id));
 
 const booksWith = (id) => Object.entries(booksOf(store.state)).filter(([, b]) => (b.with || []).includes(id));
@@ -1105,13 +1131,14 @@ const listRecipe = (s, r, n) => setList(addRecipeToList(s, r.id, n), Object.from
 const nameList = (l) => (l.length < 3 ? l.join(" and ") : `${l.length} friends`);
 const chosen = (kind, id) => (view.hand?.kind === kind && view.hand.id === id ? view.hand : (view.hand = { kind, id, to: [], note: "" }));
 const handLabel = (h) => `${h.kind === "book" ? "Share with" : "Send to"} ${esc(nameList(h.to.map((k) => store.state.people[k]?.name || EXAMPLE.name)))}`;
-const handForm = (h) => `<form class="handf ${h.to.length ? "on" : ""}" novalidate${h.to.length ? "" : " inert"}><div><div class="saynote">${face()}<textarea id="handnote" rows="2" maxlength="300" aria-label="A little note" placeholder="I think you're gonna like this">${esc(h.note)}</textarea></div><button class="btn">${h.to.length ? handLabel(h) : "Send"}</button><p class="oops" role="alert"></p></div></form>`;
+const handForm = (h) => `<form class="handf ${h.to.length ? "on" : ""}" novalidate${h.to.length ? "" : " inert"}><div><div class="saynote">${face()}<textarea id="handnote" rows="2" maxlength="300" aria-label="Message" placeholder="I think you're gonna like this">${esc(h.note)}</textarea></div><button class="btn">${h.to.length ? handLabel(h) : "Send"}</button><p class="oops" role="alert"></p></div></form>`;
 const canGet = () => { const l = Object.entries(peopleOf(store.state)).filter(([, p]) => p.uid && p.joined); return l.length || cloud.on ? l : friendsOf(store.state).filter((f) => f.example).map((f) => [f.id, f]); };
 function sendBox(id) {
   const l = canGet(), h = chosen("recipe", id); if (!l.length || id.startsWith("theirs-")) return "";
-  return `<div class="handbox"><h3>To a friend</h3><div class="faces" role="group" aria-label="Friends">${l.map(([k, p]) => `<button type="button" data-act="handto" data-p="${esc(k)}" aria-pressed="${h.to.includes(k)}">${avatar(p)}<span>${esc(p.name)}</span></button>`).join("")}</div>${handForm(h)}</div><h3 class="or2">Anywhere else</h3>`;
+  return `<div class="handbox"><h3>To a friend</h3><div class="faces" role="group" aria-label="Friends">${l.map(([k, p]) => `<button type="button" data-act="handto" data-p="${esc(k)}" aria-pressed="${h.to.includes(k)}">${avatar(p)}<span>${esc(p.name)}</span></button>`).join("")}</div>${handForm(h)}</div>`;
 }
-const linkRow = (id) => (id.startsWith("theirs-") ? "" : `<div class="linkrow"><button class="btn light" data-act="reclink" data-id="${esc(id)}">${icon("link")}Copy link</button>${store.state.app.links?.[id] ? `<button class="link" data-act="unlink" data-id="${esc(id)}">Turn off the link</button>` : ""}</div>`);
+const linkRow = (id) => { if (id.startsWith("theirs-")) return ""; const on = !!store.state.app.links?.[id]; return `<div class="linkrow ${on ? "on" : ""}"><h3>General access</h3><button class="switch" role="switch" data-act="${on ? "unlink" : "linkon"}" data-id="${esc(id)}" aria-checked="${on}"><span class="ring">${icon(on ? "globe" : "lock")}</span><span>Anyone with the link<small>${on ? "Can see the recipe" : "Off"}</small></span><i></i></button></div>`; };
+const paintLink = (id) => { const l = $("#dlg .linkrow"), had = l?.contains(document.activeElement); if (!l) return; l.outerHTML = linkRow(id); if (had) $("#dlg .linkrow .switch").focus({ preventScroll: true }); };
 async function handOver(f) {
   const h = view.hand, btn = $(".btn", f), oops = $(".oops", f), book = h.kind === "book", names = nameList(h.to.map((k) => store.state.people[k]?.name || EXAMPLE.name)); if (!h?.to.length || btn.disabled) return;
   const uids = h.to.map((k) => store.state.people[k]).filter((p) => p?.uid && p.joined).map((p) => p.uid); h.note = $("textarea", f).value.trim(); oops.textContent = "";
@@ -1130,7 +1157,7 @@ function handedBox() {
   const l = (cloud.on ? handed : view.noHey || settings().example === false ? [] : [{ id: "example", from: EXAMPLE.id, kind: "recipe", item: "lentil-soup", note: "I think you're gonna like this", r: EXAMPLE.recipes.find((r) => r.id === "lentil-soup") }]).filter((x) => !x.closed).map((x) => {
     const p = store.state.people[x.from] || (x.from === EXAMPLE.id ? EXAMPLE : null), b = x.kind === "book" ? booksOf(store.state)[x.item] : null; if (!p || p.off || (x.kind === "book" ? !b?.of : myCopy(store.state, { id: x.from }, x.r))) return "";
     const rs = b ? recipesIn(b) : [], mine = x.r && isMate(x.from) && RECIPES.some((r) => r.id === x.r.id), href = b ? `#book-${esc(x.item)}` : mine ? `#recipe-${esc(x.item)}` : `#theirs-${esc(x.from)}.${esc(x.item)}`, what = b ? "a cookbook" : "a recipe";
-    return `<article class="hey ${heyGround(p, n++)}" data-hey="${esc(x.id)}">${avatar(p, "who3")}<div class="bub"><small><b>${esc(p.name)}</b> ${b ? "shared" : "sent you"} ${what}${b ? " with you" : ""}</small>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div><a class="gift" href="${href}">${b ? cover(rs) : pic(x.r)}<span><b>${esc(b ? b.name : x.r.title)}</b><small>${b ? count(rs.length) : quick(x.r) || esc(x.r.tags.dish[0] || "Recipe")}</small></span>${icon("next")}</a><button class="round" data-act="closehey" data-id="${esc(x.id)}" aria-label="Put away what ${esc(p.name)} sent" title="Put away">${icon("x")}</button></article>`;
+    return `<article class="hey ${heyGround(p, n++)}" data-hey="${esc(x.id)}">${avatar(p, "who3")}<div class="bub"><small><b>${esc(p.name)}</b> ${b ? "shared" : "sent you"} ${what}${b ? " with you" : ""}</small>${x.note ? `<p>${esc(x.note)}</p>` : ""}</div><a class="gift" href="${href}">${b ? cover(rs) : pic(x.r)}<span><b>${esc(b ? b.name : x.r.title)}</b><small>${b ? count(rs.length) : quick(x.r) || esc(x.r.tags.dish[0] || "Recipe")}</small></span>${icon("next")}</a><button class="round" data-act="closehey" data-id="${esc(x.id)}" aria-label="Dismiss what ${esc(p.name)} sent" title="Dismiss">${icon("x")}</button></article>`;
   }).filter(Boolean);
   const d = $("#hero .down"), who = [...new Set(l.map((x) => /<small><b>(.*?)<\/b>/.exec(x)[1]))], face1 = l.length ? /<img[^>]*>/.exec(l[0])[0] : ""; // the landing says it too, since it covers the page
   if (d) d.innerHTML = l.length && cloud.on ? `${face1}<span>${who.length > 1 ? "Your friends" : who[0]} sent you something</span>` : "Scroll down";
@@ -1141,14 +1168,16 @@ function shareDialog(id, fresh) { // fresh: someone who was just added and needs
   const book = booksOf(store.state)[id], ids = sharedWith(store.state, book.with), ps = Object.entries(peopleOf(store.state)).filter(([k, p]) => isMate(k) || !(p.home && !p.joined)).sort(([a], [b]) => isMate(b) - isMate(a)), h = chosen("book", id); h.to = h.to.filter((k) => !ids.includes(k));
   const row = (p, what, end = "") => `<li>${avatar(p)}<span>${esc(p.name)}<small>${what}</small></span>${end}</li>`, others = ps.filter(([k]) => !ids.includes(k));
   const out = (k, l, name) => `<button class="btn light" data-act="sharewith" data-id="${esc(id)}" data-p="${esc(k)}" aria-label="${name}">${l}</button>`, maker = book.of ? someone(store.state, ids[0]) : null, you = { ...profile(), name: "You" };
-  const people = [maker ? row(maker, "Made this cookbook") : row(you, "Made this cookbook"), ...(maker ? [row(you, "Can edit", out("me", "Leave", `Leave ${esc(book.name)}`))] : []), ...ids.slice(maker ? 1 : 0).map((k) => { const p = someone(store.state, k); return row(p, p.joined || isMate(k) || maker ? "Can edit" : "Invited, not here yet", out(k, "Remove", `Remove ${esc(p.name)}`)); })].join("");
+  const people = [maker ? row(maker, "Made this cookbook") : row(you, "Made this cookbook"), ...(maker ? [row(you, "Can edit", out("me", "Leave", `Leave ${esc(book.name)}`))] : []), ...ids.slice(maker ? 1 : 0).map((k) => { const p = someone(store.state, k); return row(p, p.joined || isMate(k) || maker ? "Can edit" : "Invite pending", out(k, "Remove", `Remove ${esc(p.name)}`)); })].join("");
   const more = maker ? `<p class="short"><a href="#settings-friends">Invite a new friend</a></p>` : "";
   dialog("Who has access", `<p>${esc(book.name)}</p><ul class="having">${people}</ul><h3 class="sharetoo">Share with ${ids.length ? "someone else" : "someone"}</h3>${others.length ? `<div class="pick">${others.map(([k, p]) => { const on2 = h.to.includes(k); return `<button class="mini person" data-act="handto" data-id="${esc(id || "")}" data-p="${esc(k)}" aria-pressed="${on2}">${avatar(p)}<span>${esc(p.name)}</span>${icon(on2 ? "check" : "plus")}</button>`; }).join("")}</div>${handForm(h)}` : ""}
-    ${more || `<form class="personf" novalidate data-share="${esc(id || "")}" data-on="1">${inviteBox("Email of someone new")}</form>${fresh ? `<div class="newcomer">${linkCard(fresh)}</div>` : ""}`}`);
+    ${more || `<form class="personf" novalidate data-share="${esc(id || "")}" data-on="1">${inviteBox("Email address")}</form>${fresh ? `<div class="newcomer">${linkCard(fresh)}</div>` : ""}`}`);
 }
 function toggleShare(id, p) { // false, later, when the server didn't take it
-  const b = booksOf(store.state)[id]; if (b.of) return cloud.access(b.of, id, p === "me" ? cloud.who() : someone(store.state, p).uid, p !== "me" && !b.with.includes(p)).then(() => true, () => { toast("That didn't go through. Try again in a moment."); return false; });
-  store.change((s) => { const had = sharedWith(s, booksOf(s)[id].with); return setBook(s, id, { with: had.includes(p) ? had.filter((x) => x !== p) : [...had, p] }); });
+  const b = booksOf(store.state)[id]; if (b.of) return cloud.access(b.of, id, p === "me" ? cloud.who() : someone(store.state, p).uid, p !== "me" && !b.with.includes(p)).then(() => true, () => { toast("Something went wrong. Try again."); return false; });
+  const kept1 = b.recipes.filter((x) => !fromLink(x)), out = b.recipes.length - kept1.length, adds = !sharedWith(store.state, b.with).includes(p); // what came with a link leaves a cookbook that is shared
+  store.change((s) => { const had = sharedWith(s, booksOf(s)[id].with); return setBook(s, id, { with: had.includes(p) ? had.filter((x) => x !== p) : [...had, p], ...(adds && out ? { recipes: kept1 } : {}) }); });
+  if (adds && out) toast(`${out === 1 ? "1 recipe" : `${out} recipes`} from a link stayed out of ${b.name}`);
 }
 // Someone is invited by email. Until they join, their name is taken from the address.
 const inviteBox = (label, id = "person") => `<div><input class="field" id="${id}" type="email" inputmode="email" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@example.com" aria-describedby="no${id}"${label ? ` aria-label="${label}"` : ""}><button class="btn">Invite</button></div><p class="oops" id="no${id}" role="alert"></p>`;
@@ -1173,7 +1202,7 @@ async function invite(id, book) {
 const linkButton = (id, plain) => `<button class="${plain ? "link" : "btn"}" data-act="copylink" data-id="${esc(id)}">Copy invitation link</button>`;
 const linkCard = (id) => `<p>A link for ${esc(store.state.people[id].name)}. It works once, for 14 days.</p><div class="again2">${linkButton(id)}</div>`;
 // The same link for every friend. It keeps working until a new one is made.
-const linkForAll = () => `<section class="sentto forall"><div><h3>One link for all your friends</h3></div><div class="again2"><button class="btn" data-act="copyall">Copy your link</button>${store.state.app.friendlink ? `<button class="link" data-act="newlink">Make a new link</button>` : ""}</div></section>`;
+const linkForAll = () => `<section class="sentto forall"><div><h3>One link for all your friends</h3></div><div class="again2"><button class="btn" data-act="copyall">Copy my link</button>${store.state.app.friendlink ? `<button class="link" data-act="newlink">Create new link</button>` : ""}</div></section>`;
 async function linkFor(id) {
   const p = store.state.people[id], kept = p.link, home = !!p.home; if (kept && !!kept.home === home && (home || !p.uid) && Date.now() - kept.at < 12 * 864e5) return joinUrl(kept.id);
   const made = await account.link(p.mail, booksWith(id)[0]?.[0], home); store.change((s) => setPerson(s, id, { link: { id: made, at: Date.now(), ...(home ? { home } : {}) } })); return joinUrl(made);
@@ -1182,12 +1211,12 @@ async function linkFor(id) {
 const hello = () => esc(both([...atHome.mates.map((m) => m.name), "you"]));
 const waitingFor = () => Object.entries(peopleOf(store.state)).filter(([id, p]) => p.home && !isMate(id));
 function homeBox() {
-  const mates = atHome.mates, w = waitingFor(), asks = w.map(([id, p]) => `<div class="sentto" role="status"><p>${p.link?.home ? `You copied a link for <b>${esc(p.name)}</b> on ${dayOf(p.link.at)}. They haven't accepted yet.` : p.sent ? `The invitation went to <b>${esc(p.mail)}</b> on ${dayOf(p.sent)}. They haven't accepted yet.` : `<b>${esc(p.name)}</b> isn't in your home yet.`}</p><div class="again2">${linkButton(id)}<button class="link" data-act="uninvite" data-id="${esc(id)}">Take back</button></div></div>`).join("");
+  const mates = atHome.mates, w = waitingFor(), asks = w.map(([id, p]) => `<div class="sentto" role="status"><p>${p.link?.home ? `You copied a link for <b>${esc(p.name)}</b> on ${dayOf(p.link.at)}. They haven't accepted yet.` : p.sent ? `The invitation went to <b>${esc(p.mail)}</b> on ${dayOf(p.sent)}. They haven't accepted yet.` : `<b>${esc(p.name)}</b> isn't in your home yet.`}</p><div class="again2">${linkButton(id)}<button class="link" data-act="uninvite" data-id="${esc(id)}">Cancel invitation</button></div></div>`).join("");
   const me = CHARACTERS.includes(profile().me) ? profile().me : "tall-purple", all = [me, ...mates.map((m) => m.face)], mid = (all.length - 1) / 2;
   const box = (title, text, rest, scene) => `<section class="table hearth"><div><h2>${title}</h2><p>${text}</p>${rest}</div>${scene}</section>`;
   if (!mates.length) return box("Cook together at home", "Share your recipes, week and shopping list.", asks || homeForm(), highFive(me, /^round/.test(me) ? "tall-lime" : "round-lime"));
   const scene = mates.length === 1 ? highFive(me, all[1]) : `<div class="huddle guests" aria-hidden="true">${all.map((n, i) => `<span>${onBlack(looking(n, Math.sign(mid - i) * .95, i === mid ? 1 : -.1))}</span>`).join("")}</div>`;
-  return box(`${hello()} cook together`, "You share recipes, your week and the shopping list. Cookbooks stay personal until you share them.", `<div class="${mates.length === 1 && !asks ? "inline" : ""}"><div class="again2">${mates.map((m) => `<a class="btn" href="#friend-${esc(matePid(m.id))}">${esc(m.name)}'s recipes</a>`).join("")}</div>${asks}<div class="again2 quiet">${mates.length < 5 && !asks ? `<button class="link" data-act="addmate">Add someone</button>` : ""}<button class="link" data-act="leavehome">Leave this home</button></div></div>`, scene);
+  return box(`${hello()} cook together`, "You share recipes, your week and the shopping list. Cookbooks stay personal until you share them.", `<div class="${mates.length === 1 && !asks ? "inline" : ""}"><div class="again2">${mates.map((m) => `<a class="btn" href="#friend-${esc(matePid(m.id))}">${esc(m.name)}'s recipes</a>`).join("")}</div>${asks}<div class="again2 quiet">${mates.length < 5 && !asks ? `<button class="link" data-act="addmate">Add someone</button>` : ""}<button class="link" data-act="leavehome">Leave home</button></div></div>`, scene);
 }
 const homeForm = () => `<form class="personf" novalidate data-home="1"><label class="hid" for="mate">Email of who you cook with</label>${inviteBox("", "mate")}</form>`;
 // The high five: the arms swing up, meet, and it sparks. Once when the page opens, and again when the mouse comes by.
@@ -1217,10 +1246,10 @@ async function openShelf(p) {
 }
 function friendPage(id, at) {
   const p = cookOf(id), back = `<a class="back" href="#settings-friends">${icon("left")}Friends</a>`, name = esc(p.name);
-  const acts = p.example || p.mate ? "" : `<div class="acts">${p.joined ? `<button class="btn light" data-act="cooktogether" data-id="${esc(id)}">Cook together at home</button>` : ""}<button class="btn light" data-act="unfriend" data-id="${esc(id)}">Remove</button></div>`, ours = p.example ? [] : booksWith(id).map(asTile), share = p.example ? "" : `<button class="new" data-act="sharebook" data-id="${esc(id)}">${icon("plus")}Share a cookbook</button>`;
-  const head = (line) => `${back}<div class="cook"><header style="--c:${GROUND[/lime/.test(faceOf(p)) ? "purple" : "lime"]}"><img src="assets/me-${faceOf(p)}.svg" alt=""><div><h1>${name}</h1><p>${line}</p></div>${acts}</header>`;
+  const ours = p.example ? [] : booksWith(id).map(asTile), share = p.example ? "" : `<button class="new" data-act="sharebook" data-id="${esc(id)}">${icon("plus")}Share a cookbook</button>`;
+  const head = (line) => `${back}<div class="cook"><header style="--c:${GROUND[/lime/.test(faceOf(p)) ? "purple" : "lime"]}"><img src="assets/me-${faceOf(p)}.svg" alt=""><div><h1>${name}</h1><p>${line}</p></div></header>`;
   if (!p.joined && !p.example) return `${head("Hasn't joined yet")}<div class="none">${p.mail ? inviteCard(id, p) : ""}</div><h2>Shared cookbooks</h2><div class="grid">${ours.map(bookTile).join("")}${share}</div></div>`;
-  setTimeout(openShelf, 0, p); const s = onShelf(p), here = !!s?.books, tab = ["books", "favourites"].includes(at) ? at : "all";
+  setTimeout(openShelf, 0, p); const s = onShelf(p), here = !!s?.books, tab = ["books", "favourites", "friends"].includes(at) ? at : "all";
   const others = p.mate ? [] : here ? s.books.map((b) => [`#shelf-${esc(id)}/${esc(b.id)}`, esc(b.name), theirPicks(p, b.recipes).map((x) => x.r)]) : [], favs = here ? theirPicks(p, [...s.favs, ...s.books.flatMap((b) => b.recipes)]) : [], friends = here ? s.friends : [];
   const wait = here ? "" : s?.failed ? `<div class="none"><p>This can't be read right now.</p><button class="btn light" data-act="reshelf" data-id="${esc(id)}">Try again</button></div>` : ghosts(4);
   const tile = ([href, title, rs]) => `<div class="card book">${cover(rs)}<div class="body"><h3><a href="${href}">${title}</a></h3><p>${count(rs.length)}</p></div></div>`;
@@ -1231,21 +1260,22 @@ function friendPage(id, at) {
       return `${none}<div class="grid">${others.map(tile).join("")}${ours.map(bookTile).join("")}${share}</div>`;
     },
     favourites: () => wait || (favs.length ? `<div class="grid">${favs.map(pickCard).join("")}</div>` : `<div class="none"><p>${name} hasn't saved any favourites yet.</p></div>`),
+    friends: () => wait || (friends.length ? `<div class="people">${friends.map(theirFriend).join("")}</div>` : `<div class="none"><p>${name} has no other friends yet.</p></div>`),
   };
-  const tabs = [["all", "All recipes", p.recipes.length], ["books", "Cookbooks", ours.length + others.length], ["favourites", "Favourite recipes", here ? favs.length : null]];
-  return `${head(`${p.mate ? "You cook together · " : p.example ? "Example friend · " : ""}${count(p.recipes.length)}${friends.length ? ` · <button class="link" data-act="theirfriends" data-id="${esc(id)}" aria-haspopup="dialog">${friends.length} ${friends.length === 1 ? "friend" : "friends"}</button>` : ""}`)}${p.example ? exampleLine(p) : ""}
+  const tabs = [["all", "All recipes", p.recipes.length], ["books", "Cookbooks", ours.length + others.length], ["favourites", "Favourite recipes", here ? favs.length : null], ...(p.example || (p.mate && !friends.length) ? [] : [["friends", "Friends", here ? friends.length : null]])];
+  return `${head(`${p.mate ? "You cook together · " : p.example ? "Example friend · " : ""}${count(p.recipes.length)}`)}${p.example ? exampleLine(p) : ""}
     <nav class="tabs" aria-label="${name}">${tabs.map(([k, l, n]) => `<a href="#friend-${esc(id)}${k === "all" ? "" : `/${k}`}" ${k === tab ? 'aria-current="page"' : ""}>${l}${n == null ? "" : ` <small>${n}</small>`}</a>`).join("")}</nav>${inside[tab]()}</div>`;
 }
-// Their friends, from the number under the name. Those who are my friends too open their own page.
-function friendsDialog(id) {
-  const p = cookOf(id), row = (f) => { const mine = f.known && Object.entries(peopleOf(store.state)).find(([, x]) => x.uid === f.uid)?.[0], who = `${avatar(f)}<span><b>${esc(f.name)}</b>${mine ? `<small>${mateIn(f.uid) ? "Cooks at home with you" : "Your friend too"}</small>` : ""}</span>`; return mine ? `<a class="person" href="#friend-${esc(mine)}">${who}${icon("next")}</a>` : `<div class="person still">${who}</div>`; };
-  dialog(`${esc(p.name)}'s friends`, `<div class="people">${onShelf(p).friends.map(row).join("")}</div>`);
+// Somebody on the Friends tab of a friend. Those who are my friends too open their own page.
+function theirFriend(f) {
+  const mine = f.known && Object.entries(peopleOf(store.state)).find(([, x]) => x.uid === f.uid)?.[0], who = `${avatar(f)}<span><b>${esc(f.name)}</b>${mine ? `<small>${mateIn(f.uid) ? "Cooks at home with you" : "Your friend too"}</small>` : ""}</span>`;
+  return mine ? `<a class="person" href="#friend-${esc(mine)}">${who}${icon("next")}</a>` : `<div class="person still">${who}</div>`;
 }
 const joinUrl = (id) => `${location.origin}/join/${id}`; // wherever the app lives today. api/join.js tells the chat it is sent in who invites, and opens the app
 function inviteCard(id, p) {
-  const at = esc(p.mail), busy = view.posting === id, see = `<button class="link" data-act="seeinvite" data-id="${esc(id)}">See the email</button>`, send = (l) => `<button class="btn" data-act="invite" data-id="${esc(id)}" ${busy ? "disabled" : ""}>${busy ? "Sending" : l}</button>`;
+  const at = esc(p.mail), busy = view.posting === id, see = `<button class="link" data-act="seeinvite" data-id="${esc(id)}">Preview email</button>`, send = (l) => `<button class="btn" data-act="invite" data-id="${esc(id)}" ${busy ? "disabled" : ""}>${busy ? "Sending" : l}</button>`;
   if (!mailing && !p.sent) return `<div class="sentto" role="status"><p>${p.link ? `You copied a link for ${esc(p.name)} on ${dayOf(p.link.at)}. They haven't joined yet.` : `The link works once, for 14 days.`}</p><div class="again2">${linkButton(id)}</div></div>`;
-  const [text, first] = p.fail ? [p.fail === "many" ? "You've sent a lot of invitations today. Try again tomorrow." : `The invitation to <b>${at}</b> didn't go out.`, p.fail === "many" ? "" : send("Try again")] : p.sent ? [`The invitation went to <b>${at}</b> on ${dayOf(p.sent)}.`, mailing ? send("Send it again") : ""] : [`<b>${at}</b> hasn't been invited yet.`, send("Send the invitation")];
+  const [text, first] = p.fail ? [p.fail === "many" ? "You've reached today's invitation limit. Try again tomorrow." : `The invitation to <b>${at}</b> didn't go out.`, p.fail === "many" ? "" : send("Try again")] : p.sent ? [`The invitation went to <b>${at}</b> on ${dayOf(p.sent)}.`, mailing ? send("Resend") : ""] : [`<b>${at}</b> hasn't been invited yet.`, send("Send invitation")];
   return `<div class="sentto ${p.fail ? "bad" : ""}" role="status"><p>${text}</p><div class="again2">${first}${linkButton(id, true)}${see}</div></div>`;
 }
 
@@ -1275,7 +1305,7 @@ const acts = {
     const m = b.nextElementSibling; if (!m.showPopover) return; if (m.matches(":popover-open")) return m.hidePopover(); m.showPopover();
     const k = m.currentCSSZoom || 1, // the page is a little smaller on some screens
       at = b.getBoundingClientRect(), high = m.offsetHeight * k, wide = m.offsetWidth * k, below = innerHeight - at.bottom - 16 >= high || at.top - 16 < high; m.style.left = `${Math.max(12, Math.min(at.left, document.documentElement.clientWidth - wide - 12)) / k}px`;
-    m.style.top = `${(below ? Math.min(at.bottom + 8, innerHeight - high - 8) : at.top - high - 8) / k}px`; m.style.setProperty("--y", below ? "0" : "100%"); m.classList.add("in"); ($("[aria-selected=true]", m) || $("[role=option]", m)).focus();
+    m.style.top = `${(below ? Math.min(at.bottom + 8, innerHeight - high - 8) : at.top - high - 8) / k}px`; m.style.setProperty("--y", below ? "0" : "100%"); m.classList.add("in"); ($("[aria-selected=true]", m) || $("[role=option],[role=menuitem]", m)).focus();
   },
   at(d, b) { const box = b.closest(".at"); setAt(box, d.v); b.closest(".atm").hidePopover?.(); $(".atb", box).focus({ preventScroll: true }); if (box.id === "where") draft.set($("#note").dataset.id, { text: $("#note").value, step: stepOf("#where"), chosen: true }); },
   share: (d) => { view.hand = null; shareDialog(d.id); },
@@ -1289,21 +1319,21 @@ const acts = {
   cooktogether(d) { if (homely() && atHome.mates.length > 4) return toast("Your home is full"); store.change((s) => setPerson(s, d.id, { home: true })); invite(d.id); },
   uninvite(d) { const p = store.state.people[d.id]; store.change((s) => setPerson(s, d.id, p.joined ? { home: false } : { off: true, home: false })); toast(`${p.name} is not invited to your home any more`); },
   addmate() { dialog("Add someone to your home", homeForm()); $("#mate").focus(); },
-  leavehome() { dialog("Leave this home?", `<p>${atHome.mates.length > 1 ? "You all" : `${hello()} both`} keep a copy of all the recipes. From then on you each have your own week and shopping list. Cookbooks stay as they are.</p><button class="btn" data-act="lefthome">Leave this home</button> <button class="btn light" data-act="close">Stay</button>`); },
+  leavehome() { dialog("Leave home?", `<p>${atHome.mates.length > 1 ? "You all" : `${hello()} both`} keep a copy of all the recipes. From then on you each have your own week and shopping list. Cookbooks stay as they are.</p><button class="btn" data-act="lefthome">Leave home</button> <button class="btn light" data-act="close">Cancel</button>`); },
   lefthome(d, b) { b.disabled = true; cloud.part().then(() => { $("#dlg").close(); toast("You have your own cookbook again"); render(); }, (e) => { b.disabled = false; toast(/full/.test(e?.said) ? "This home is full. Six people fit in one." : /already/.test(e?.said) ? "You already share a home. Leave that one first." : "Cook Book can't be reached. Try again in a moment."); }); },
   sharebook(d) { dialog("Share a cookbook", `<div class="pick">${openBooks().filter(([, b]) => !b.of || b.of !== store.state.people[d.id]?.uid).map(([k, b]) => { const on2 = (b.with || []).includes(d.id); return `<button class="mini" data-act="bookwith" data-book="${esc(k)}" data-id="${esc(d.id)}" aria-pressed="${on2}">${cover(recipesIn(b))}<span>${esc(b.name)}</span>${icon(on2 ? "check" : "plus")}</button>`; }).join("")}</div>`); },
   async bookwith(d, b) { b.disabled = true; await toggleShare(d.book, d.id); if ($("#dlg").open) acts.sharebook(d); },
   invite: (d) => invite(d.id),
   copylink(d) { const name = store.state.people[d.id]?.name; return acts.copyurl(() => linkFor(d.id), { copied: `Link copied. Send it to ${name} in any chat.`, title: `Invite ${esc(name)}`, text: `Copy this link and send it to ${esc(name)}. It works once, for 14 days.` }); },
   copyall(d) { return acts.copyurl(async () => { const id = await account.openLink(!!d.fresh); store.change((s) => setApp(s, "friendlink", { on: true })); return joinUrl(id); }, { copied: `${d.fresh ? "New link" : "Link"} copied. Send it to all your friends.`, title: "Your link", text: "Copy this link and send it to all your friends." }); },
-  newlink() { dialog("Make a new link?", `<p>The old one stops working for people who haven't joined yet. The friends you have stay your friends.</p><button class="btn" data-act="copyall" data-fresh="1">Make and copy</button> <button class="btn light" data-act="close">Keep this one</button>`); },
+  newlink() { dialog("Create new link?", `<p>The old one stops working for people who haven't joined yet. The friends you have stay your friends.</p><button class="btn" data-act="copyall" data-fresh="1">Create link</button> <button class="btn light" data-act="close">Cancel</button>`); },
   async copyurl(make, say) {
     if (!account.live) return toast("Invitation links work on the live site, not in this preview.");
     const link = make(), done = () => { if ($("#dlg").open) $("#dlg").close(); render(); toast(say.copied); };
     try { // Safari only lets a press copy something that isn't there yet when it gets the promise
       if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ "text/plain": link.then((t) => new Blob([t], { type: "text/plain" })) })]); else await navigator.clipboard.writeText(await link); done();
     } catch {
-      let url; try { url = await link; } catch (e) { return toast(e?.code === "many" ? "You've made a lot of invitations today. Try again tomorrow." : "The link couldn't be made. Check your connection and try again."); }
+      let url; try { url = await link; } catch (e) { return toast(e?.code === "many" ? "You've reached today's invitation limit. Try again tomorrow." : "The link couldn't be created. Check your connection and try again."); }
       render(); dialog(say.title, `<p>${say.text}</p><input class="field" readonly aria-label="Invitation link" value="${esc(url)}">`); $("#dlg .field").select();
     }
   },
@@ -1314,7 +1344,10 @@ const acts = {
     const body = $(".mbody", box); body.append(...page.body.childNodes); body.querySelectorAll("a").forEach((a) => { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); });
   },
   totheirnotes(d, b, e) { e.preventDefault(); $(".notes").scrollIntoView({ behavior: "smooth", block: "start" }); },
-  theirfriends: (d) => friendsDialog(d.id),
+  frienddots(d, b) { // what is done with a friend, in the settings
+    const open = b.getAttribute("aria-expanded") === "true", p = peopleOf(store.state)[d.id]; closeMenu(); if (open || !p) return;
+    popMenu(b, [...(p.joined ? [["cooktogether", "pot", "Cook together"]] : []), ["unfriend", "trash", "Remove friend"]].map(([act, ic, l]) => `<button type="button" data-act="${act}" data-id="${esc(d.id)}" ${act === "unfriend" ? 'class="danger"' : ""}>${icon(ic)}${l}</button>`).join(""));
+  },
   reshelf(d) { const p = cookOf(d.id); delete shelved[p.uid]; render(); },
   onlyshared() { store.change((s) => setApp(s, "settings", { onlyshared: settings().onlyshared !== true })); $("[data-act=onlyshared]")?.focus({ preventScroll: true }); },
   unfriend(d) { const p = peopleOf(store.state)[d.id]; store.change((s) => setPerson(s, d.id, { off: true })); if (p.uid) cloud.drop(p.uid).catch(() => {}); toast(`${p.name} removed`); go("#settings-friends"); },
@@ -1335,7 +1368,7 @@ const acts = {
   by(d) { view.by = d.k; render(); $(`.count [data-k="${d.k}"]`).focus({ preventScroll: true }); },
   unlist(d) { const l = lineOf(d.k); if (l) store.change((s) => markLine(s, l, "gone")); },
   crop(d) { if (isListed(d.n)) { go("#list"); return; } addItem(d.n); toast(`${d.n} added to your shopping list`); $(`[data-n="${CSS.escape(d.n)}"]`)?.focus({ preventScroll: true }); },
-  wipelist() { const old = store.state.list; view.oldList = old; store.change(clearList); dialog("The list is empty", `<button class="btn" data-act="close">OK</button> <button class="btn light" data-act="undolist">Bring it back</button>`); },
+  wipelist() { const old = store.state.list; view.oldList = old; store.change(clearList); dialog("The list is empty", `<button class="btn" data-act="close">OK</button> <button class="btn light" data-act="undolist">Undo</button>`); },
   undolist() { $("#dlg").close(); store.change((s) => setList(s, view.oldList)); },
   async copylist() {
     const all = shoppingList(store.state, cooking()).filter((l) => !l.is), text = ORDER.map((a) => [a, all.filter((l) => l.aisle === a)]).filter(([, ls]) => ls.length).map(([a, ls]) => `${a}\n${ls.map((l) => `- ${l.name}${l.amount ? `, ${l.amount}` : ""}`).join("\n")}`).join("\n\n");
@@ -1359,9 +1392,9 @@ const acts = {
     store.change((s) => setUser(s, d.id, { fav: true })); const now = document.querySelectorAll(`${spot}[data-act=save][data-id="${CSS.escape(d.id)}"]`)[at]; now?.classList.add("pop"); now?.focus({ preventScroll: true }); toast("Saved to Favourite recipes", { act: "savein", label: "Change", id: d.id });
   },
   savein(d) { $("#toast").classList.remove("show"); saveDialog(d.id); }, fill: (d) => fillDialog(d.id), newbook: (d) => nameDialog("", d.id), editbook: (d) => nameDialog(d.id),
-  inbook(d, b) { store.change((s) => toggleInBook(s, d.book, d.id)); const book = booksOf(store.state)[d.book]; if (d.from) ticked(b, book.recipes.includes(d.id), recipesIn(book).length); else fillDialog(d.book); },
+  inbook(d, b) { const at = booksOf(store.state)[d.book]; if (fromLink(d.id) && openBook(at) && !at.recipes.includes(d.id)) return stays(); store.change((s) => toggleInBook(s, d.book, d.id)); const book = booksOf(store.state)[d.book]; if (d.from) ticked(b, book.recipes.includes(d.id), recipesIn(book).length); else fillDialog(d.book); },
   delbook(d) {
-    const b = booksOf(store.state)[d.id]; if (!d.sure && sharedWith(store.state, b.with).length) return dialog("Delete it for everyone?", `<p>${esc(b.name)} goes away for everybody it is shared with. The recipes stay.</p><div class="dlgrow"><button class="btn light danger" data-act="delbook" data-id="${esc(d.id)}" data-sure="1">Delete cookbook</button><button class="btn light" data-act="close">Cancel</button></div>`);
+    const b = booksOf(store.state)[d.id]; if (!d.sure && sharedWith(store.state, b.with).length) return dialog("Delete for everyone?", `<p>${esc(b.name)} goes away for everybody it is shared with. The recipes stay.</p><div class="dlgrow"><button class="btn light danger" data-act="delbook" data-id="${esc(d.id)}" data-sure="1">Delete cookbook</button><button class="btn light" data-act="close">Cancel</button></div>`);
     $("#dlg").close(); store.change((s) => setBook(s, d.id, { deleted: true })); go("#cookbooks"); },
   character(d) { view.colour = d.c.split("-")[1] || profile().me.split("-")[1] || view.colour; store.change((s) => setApp(s, "profile", { me: d.c })); $(`.set [data-c="${d.c}"][aria-pressed=true]`)?.focus({ preventScroll: true }); },
   diet(d) { store.change((s) => setApp(s, "diet", { [d.k]: d.v })); $(`#diet [data-k="${d.k}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); },
@@ -1380,17 +1413,17 @@ const acts = {
   add(d) { if (!d.id && $(".firsts") && !$("#dlg").open) { scrollTo({ top: 0, behavior: "smooth" }); return $("#from").focus({ preventScroll: true }); } importDialog(d.id && recipe(d.id)); },
   nophoto(d) { shots[d.id] = ""; newPhotoField(d.id); $(".photof input").focus({ preventScroll: true }); },
   rephoto(d) { const r = recipe(d.id); photos.delete(d.id); if (r?.link) void photoFrom(d.id, r.link, true); },
-  onlypic(d) { const { link, image } = spare; $("#dlg").close(); const r = recipe(d.id); if (keepPhoto(d.id, image)) { if (link && !r.link) store.change((s) => setUser(s, d.id, { edit: { ...s.user[d.id]?.edit, link } })); go(`#recipe-${d.id}`); toast("Picture added"); } },
+  onlypic(d) { const { link, image } = spare; $("#dlg").close(); const r = recipe(d.id); if (keepPhoto(d.id, image)) { if (link && !r.link) store.change((s) => setUser(s, d.id, { edit: { ...s.user[d.id]?.edit, link } })); go(`#recipe-${d.id}`); toast("Photo added"); } },
   anyway() { const add = anyway; anyway = null; add?.(); },
   totwin(d, el) { $("#dlg").close(); go(el.getAttribute("href")); },
   onemore(d, el) { const x = several?.list[d.i]; if (!x) return; x.on = !x.on; el.setAttribute("aria-pressed", x.on); countThese(); },
-  addthese: () => several && addThese(),
+  addthese: () => several && addThese(), many: () => bringMany(),
+  allthese() { if (!several) return; const on = !several.list.some((x) => x.on); for (const x of several.list) x.on = on; document.querySelectorAll("#dlg .many .mini").forEach((b) => b.setAttribute("aria-pressed", on)); countThese(); },
   relink: (d) => void followLink(d.link, recipe(d.id)),
   refetch(d) { fetching.asked.add(d.id); fetching.off = !!window.claude?.use; store.change((s) => setUser(s, d.id, { miss: null })); fillIn(); },
   paste(d) { pasteDialog(d.id && recipe(d.id), d.link || $("#from")?.value.trim() || recipe(d.id)?.link || ""); },
   toplan() { $("#dlg").close(); view.week = 0; go("#planner"); },
-  write() { const id = saveRecipe(null, { title: "", ingredients: [], steps: [] }); $("#dlg").close(); go(`#edit-${id}`); },
-  bin(d) { const r = recipe(d.id); dialog("Delete this recipe?", `<p>${esc(r.title)} will be removed from your recipes, your week and your shopping list.${homely() ? ` ${esc(atHomeNames())} won't have it any more either.` : ""}</p><button class="btn" data-act="binned" data-id="${d.id}">Delete recipe</button> <button class="btn light" data-act="close">Keep it</button>`); },
+  bin(d) { const r = recipe(d.id); dialog("Delete this recipe?", `<p>${esc(r.title)} will be removed from your recipes, your week and your shopping list.${homely() ? ` ${esc(atHomeNames())} won't have it any more either.` : ""}</p><button class="btn" data-act="binned" data-id="${d.id}">Delete recipe</button> <button class="btn light" data-act="close">Cancel</button>`); },
   binned(d) { $("#dlg").close(); go("#recipes"); store.change((s) => setUser(s, d.id, { binned: true })); setTimeout(() => toast("Recipe deleted", { act: "unbin", label: "Undo", id: d.id }), 60); },
   unbin(d) { $("#toast").classList.remove("show"); store.change((s) => setUser(s, d.id, { binned: false })); go(`#recipe-${d.id}`); },
   close: () => $("#dlg").close(),
@@ -1398,9 +1431,10 @@ const acts = {
   lookagain(d) { lost.delete(d.id); render(); },
   async reclink(d) {
     if (!account.live) return toast("Links work on the live site, not in this preview.");
-    return acts.copyurl(async () => { const id = await account.recipeLink(d.id); store.change((s) => setApp(s, "links", { [d.id]: id })); return `${location.origin}/r/${id}`; }, { copied: "Link copied. Only people with the link can open it.", title: "Link to this recipe", text: "Copy this link and send it to anyone." });
+    return acts.copyurl(async () => { const id = await account.recipeLink(d.id); store.change((s) => setApp(s, "links", { [d.id]: id })); paintLink(d.id); return `${location.origin}/r/${id}`; }, { copied: "Link copied. Only people with the link can open it.", title: "Link to this recipe", text: "Copy this link and send it to anyone." });
   },
-  async unlink(d) { try { await account.recipeLink(d.id, false); } catch { return toast("The link couldn't be turned off. Try again."); } store.change((s) => setApp(s, "links", { [d.id]: null })); const l = $("#dlg .linkrow"); if (l) l.outerHTML = linkRow(d.id); toast("Link turned off"); },
+  async unlink(d) { try { await account.recipeLink(d.id, false); } catch { return toast("The link couldn't be turned off. Try again."); } store.change((s) => setApp(s, "links", { [d.id]: null })); paintLink(d.id); toast("Link turned off"); },
+  async linkon(d) { if (!account.live) return toast("Links work on the live site, not in this preview."); let id; try { id = await account.recipeLink(d.id); } catch { return toast("The link couldn't be turned on. Try again."); } store.change((s) => setApp(s, "links", { [d.id]: id })); paintLink(d.id); },
   keep(d) {
     const x = friendRecipe(store.state, d.id); if (!signedIn()) { kept("keepit", x.f.link); return go("#signup"); }
     const had = myCopy(store.state, x.f, x.r); if (had) return go(`#recipe-${had}`);
@@ -1425,7 +1459,7 @@ const acts = {
   nosearches() { const f = hinted; kept(searchKey(), "[]"); if (f) { f.focus({ preventScroll: true }); showHints(f); } },
   find(d) { view.filters = { [d.g]: [d.t] }; $("#q1").value = $("#q2").value = ""; go("#recipes"); },
   cancel(d, b, e) { e.preventDefault(); delete shots[d.id]; delete picked[d.id]; delete view.typed?.[d.id]; doneEditing(d.id); },
-  restore(d) { const old = store.state.user[d.id].edit; delete view.typed?.[d.id]; store.change((s) => setUser(s, d.id, { edit: {} })); view.redo = old; addEventListener("hashchange", () => dialog("Imported version is back", `<p>Your changes to this recipe are gone.</p><button class="btn" data-act="close">OK</button> <button class="btn light" data-act="redo" data-id="${d.id}">Bring my changes back</button>`), { once: true }); doneEditing(d.id); }, // after the page change, which closes dialogs
+  restore(d) { const old = store.state.user[d.id].edit; delete view.typed?.[d.id]; store.change((s) => setUser(s, d.id, { edit: {} })); view.redo = old; addEventListener("hashchange", () => dialog("Original restored", `<p>Your changes were removed.</p><button class="btn" data-act="close">OK</button> <button class="btn light" data-act="redo" data-id="${d.id}">Undo</button>`), { once: true }); doneEditing(d.id); }, // after the page change, which closes dialogs
   redo(d) { $("#dlg").close(); store.change((s) => setUser(s, d.id, { edit: view.redo })); },
   untag(d) { const now = tagsNow(d.id); picked[d.id] = { ...now, [d.g]: now[d.g].filter((t) => t !== d.t) }; paintTags(d.id); $(".tagsof .addin1").focus({ preventScroll: true }); },
   tags(d) { tagDialog(d.id, !d.id || !!d.edit); },
@@ -1449,7 +1483,7 @@ const acts = {
   clear(d) { view.filters = {}; if (!d.keep) $("#q1").value = $("#q2").value = ""; render(); if (d.keep) $(".sortby .atb")?.focus({ preventScroll: true }); },
   rate: (d) => store.change((s) => setUser(s, d.id, { rating: userOf(s, recipe(d.id)).rating === +d.k ? 0 : +d.k })),
   done: (d) => store.change((s) => setUser(s, d.id, { done: !userOf(s, recipe(d.id)).done })),
-  print(d) { printDialog(d.id); },
+  print(d) { if (mayPrint(d.id)) printDialog(d.id); },
   papernotes(d) { view.paper = view.paper === false; printDialog(d.id); },
   async printnow(d) {
     const [r, n, notes] = printing(d);
@@ -1458,7 +1492,7 @@ const acts = {
     try { await saver.save({ filename: fileName(r, "html"), data: await printFile(r, n, notes) }); $("#dlg").close(); toast("Saved. Open the file to print it."); }
     catch (e) { if (e?.code !== "declined") toast("The file could not be saved here. Try it in a browser on your computer."); }
   },
-  send(d) { view.hand = null; sendDialog(d.id); },
+  send(d) { if (!mayShare(d.id)) return stays(); view.hand = null; sendDialog(d.id); },
   handto(d, b) {
     const h = view.hand, f = $("#dlg .handf"), on = !h.to.includes(d.p); h.to = on ? [...h.to, d.p] : h.to.filter((k) => k !== d.p); b.setAttribute("aria-pressed", on); if (b.matches(".mini")) b.querySelector(":scope > .ic").outerHTML = icon(on ? "check" : "plus");
     f.classList.toggle("on", !!h.to.length); f.inert = !h.to.length; if (h.to.length) $(".btn", f).innerHTML = handLabel(h);
@@ -1470,7 +1504,7 @@ const acts = {
   sendas(d) { if (d.k !== view.sendAs) sendDialog(d.id, d.k); },
   async sendtext(d) { const [r, n] = printing(d); try { await navigator.share({ title: r.title, text: recipeText(r, n) }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Copy the text instead."); } },
   async sendshot(d) { const r = anyRecipe(d.id); try { await navigator.share({ files: [pdfOf(r)], title: r.title }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Save the PDF instead."); } },
-  async copyshot() { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shot.png })]); toast("Picture copied. Paste it in any chat."); } catch { toast("This browser can't copy pictures. Save it instead."); } },
+  async copyshot() { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shot.png })]); toast("Photo copied"); } catch { toast("This browser can't copy photos. Save it instead."); } },
   async saveshot(d) {
     const name = fileName(anyRecipe(d.id), "pdf");
     if (!framed) { const a = document.createElement("a"); a.href = URL.createObjectURL(shot.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return; }
@@ -1578,7 +1612,7 @@ const jump = (box) => { const crew = box.querySelectorAll(".huddle span"); [2, 1
 function openLanding(from = 0) {
   const hero = $("#hero"), body = document.body; view.folded = false; closeMenu(); // the rest of the page isn't drawn again: the finger may still be on it, and its end would get lost
   paintHero(); hero.hidden = false; root.classList.remove("folded"); $(".huddle", hero)?.remove(); hero.insertAdjacentHTML("beforeend", crewOf(homeGround())); body.style.transform = body.style.transformOrigin = ""; scrollTo({ top: 0, behavior: "instant" }); lastY = 0; zone(); drops.stop();
-  if (still()) { cleared(); if (!kept("moving")) { kept("moving", "asked"); toast("Your phone asks for less motion, so the characters stay put.", { act: "moving", label: "Let them jump" }); } return; } const h = hero.getBoundingClientRect().height; root.classList.add("pulling", homeGround()); root.style.setProperty("--top", `${h}px`); root.style.setProperty("--near", from ? 1 : 0);
+  if (still()) { cleared(); if (!kept("moving")) { kept("moving", "asked"); toast("Your phone asks for less motion, so the characters stay put.", { act: "moving", label: "Play animations" }); } return; } const h = hero.getBoundingClientRect().height; root.classList.add("pulling", homeGround()); root.style.setProperty("--top", `${h}px`); root.style.setProperty("--near", from ? 1 : 0);
   body.style.transformOrigin = `50% ${h}px`; const end = () => { body.style.transformOrigin = ""; cleared(); };
   body.animate([{ transform: `translateY(${from - h}px) scale(${step(from)})` }, { transform: "none" }], { duration: 700, easing: spring }).finished.then(end, end);
   $("#hero .logo").animate([{ transform: "scale(.7)" }, { transform: "none" }], { duration: 700, delay: 60, fill: "backwards", easing: spring });
@@ -1648,7 +1682,7 @@ document.addEventListener("submit", (e) => {
   if (f.matches(".itemf")) { const text = $("#item").value.trim(); if (text) { $("#item").value = ""; addItem(text); } return $("#item").focus(); }
   if (f.matches(".personf")) {
     const box = f.querySelector("input"), mail = box.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { f.querySelector(".oops").textContent = "Type their email, like name@example.com"; box.setAttribute("aria-invalid", "true"); return box.focus(); }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { f.querySelector(".oops").textContent = "Enter an email address, like name@example.com"; box.setAttribute("aria-invalid", "true"); return box.focus(); }
     if (f.dataset.home) { const id = addPerson(mail, true); box.value = ""; if (mailing && $("#dlg").open) $("#dlg").close(); return void invite(id); }
     const id = addPerson(mail); if (!f.dataset.on) { box.value = ""; return void invite(id); }
     const at = f.dataset.share, has = sharedWith(store.state, booksOf(store.state)[at].with).includes(id);
@@ -1871,7 +1905,12 @@ document.addEventListener("paste", (e) => {
 document.addEventListener("paste", (e) => {
   const box = anyBox(), d = e.clipboardData, text = d?.getData("text/plain").trim() || "", from = e.target.id === "from"; if (!box || (!from && e.target.closest?.("input, textarea"))) return;
   if (d?.files.length) { e.preventDefault(); return takeFiles(d.files, box.dataset.id); }
-  if (goodLink(text) && !/\s/.test(text) ? true : from ? /\n/.test(text) : text) { e.preventDefault(); takeText(text, box.dataset.id); }
+  if (goodLink(text) && !/\s/.test(text) ? true : from ? /\n/.test(text) || linkIn(text) : text) { e.preventDefault(); takeText(text, box.dataset.id); }
+});
+// Some keyboards put a copied link in without a paste. A whole link that arrives in one go starts too, and typing doesn't.
+document.addEventListener("input", (e) => {
+  const f = e.target; if (f.id !== "from") return; const v = f.value.trim(), was = f.was || 0; f.was = v.length;
+  const link = /\s/.test(v) ? linkIn(v) : goodLink(v) && new URL(v).pathname.length > 1 && v; if (v.length - was > 11 && link) { f.was = 0; takeText(link, anyBox()?.dataset.id || ""); }
 });
 let failed = false;
 // What happens by itself, such as news from others or a recipe that was read from its page, never touches a page while somebody types on it. It shows a moment after.
@@ -1879,7 +1918,13 @@ const typing = () => !!document.activeElement?.matches("#main input:not([type=ch
 const news = () => { if (typing()) view.late = true; else if (!(route()[0] === "edit" && $(".editf"))) render(); };
 document.addEventListener("focusout", () => setTimeout(() => { if (view.late && !typing()) { view.late = false; news(); } }, 500));
 $("#dlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget && unsaved()) e.preventDefault(); }); // Escape doesn't throw away what was typed, the cross does
-store.onchange = (far) => { setTimeout(fillIn, 0); if (far === true || view.calm) return news(); if (route()[0] === "edit" && $(".editf")) return; if (!["note", "name", "city", "kg", "cm", "age"].includes(document.activeElement?.id)) render(); };
+// Links that were made to such a recipe before are turned off.
+const shut = new Set();
+async function closeLinks() {
+  if (!store.ready || !account.live || !signedIn()) return;
+  for (const id of Object.keys(store.state.app.links || {})) if (store.state.app.links[id] && fromLink(id) && !shut.has(id)) { shut.add(id); try { await account.recipeLink(id, false); store.change((s) => setApp(s, "links", { [id]: null })); } catch {} }
+}
+store.onchange = (far) => { setTimeout(fillIn, 0); setTimeout(closeLinks, 0); if (far === true || view.calm) return news(); if (route()[0] === "edit" && $(".editf")) return; if (!["note", "name", "city", "kg", "cm", "age"].includes(document.activeElement?.id)) render(); };
 store.onerror = () => { if (!failed) toast("Your last change couldn't be saved. It will be lost when you close the page."); failed = true; };
 $("#bar .end").insertAdjacentHTML("beforeend", `<a class="btn light out1" href="#login">Log in</a><a class="btn out1" href="#signup">Sign up</a>`);
 let was = route()[0]; if (!["recipe", "edit"].includes(was)) view.place = location.hash; view.folded = was !== "home" && !door.is(was); history.scrollRestoration = "manual";
@@ -1907,7 +1952,7 @@ async function invitedIn() {
   if (!x) return void toast("This invitation has run out. Ask for a new one.");
   if (x.mine) return void toast("This is your own link. Send it to your friends.");
   if (x.known && !x.home) { go("#settings-friends"); return void toast(`You and ${x.from} are already friends`); }
-  if (x.home && homely()) return void dialog(`${esc(x.from)} wants to cook together`, `<p>You already share a home with ${esc(atHomeNames())}. One person can be in one home, so leave that one first.</p><a class="btn" href="#settings-friends">Your home</a>`);
+  if (x.home && homely()) return void dialog(`${esc(x.from)} wants to cook together`, `<p>You already share a home with ${esc(atHomeNames())}. One person can be in one home, so leave that one first.</p><a class="btn" href="#settings-friends">My home</a>`);
   dialog(`${esc(x.from)} ${x.home ? "wants to cook together" : "invited you"}`, `<p>${x.home ? "You'll share your recipes, week and shopping list. You each have your own profile, ratings and diet." : x.book ? `Become friends and fill “${esc(x.book)}” together.` : "Become friends and see each other's recipes."}</p><button class="btn" data-act="accept" data-id="${esc(id)}" data-from="${esc(x.from)}" ${x.home ? 'data-home="1"' : ""}>${x.home ? "Cook together" : "Accept"}</button>`);
 }
 render();

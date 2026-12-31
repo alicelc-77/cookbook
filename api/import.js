@@ -46,7 +46,7 @@ module.exports = async (req, res) => {
   let image = null; const went = {}; // went.to: the video that a short link leads to
   try {
     const { html, url } = await open(sourceOf(new URL(req.url, "http://x").searchParams.get("url") || ""), went), film = VIDEO.test(new URL(url).hostname), all = film ? [underVideo(html)] : recipesFromPage(html), recipe = all[0];
-    image = recipe?.image || (isReader(url) ? null : cover(html)); if (!recipe) throw no(422, isReader(url) ? "reader" : film ? "video" : "none");
+    image = recipe?.image || (isReader(url) ? null : cover(html)); if (!recipe) throw no(422, isReader(url) ? "reader" : film ? "video" : /(^|\.)recime\.app$/.test(new URL(url).hostname) ? "recime" : "none");
     res.setHeader("cache-control", "private, max-age=3600");
     res.statusCode = 200; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ ...recipe, image, link: url, ...(all.length > 1 ? { all } : {}) }));
   } catch (e) { if (e.name === "TimeoutError") e = no(504, "slow"); res.statusCode = e.status || 502; res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ error: e.why || "refused", ...(image ? { image } : {}), ...(went.to ? { link: went.to } : {}) })); }

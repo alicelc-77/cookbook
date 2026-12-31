@@ -59,11 +59,18 @@ function bodyText(html, marks) { // the words of the page, a line each. With mar
   if (marks) body = body.replace(/<h[1-6]\b[^>]*>/gi, "<br>\u0001 ").replace(/<img\b[^>]*?\ssrc=["'](https:\/\/[^\s"'<>()\\]+)["'][^>]*>/gi, "<br>\u0002 $1<br>");
   return decode(body.replace(/<\/?(h\d|tr|ul|ol|section|article|dt|dd)\b[^>]*>/gi, "<br>").replace(/[\r\n]+/g, " ").replace(/<br>\s*\u0001 (?:\s|<(?!br|\/h)[^>]*>|<br>)*/gi, "<br>\u0001 "));
 }
+// Some sites, ReciMe among them, describe the recipe for search engines but leave the ingredients out. Those are read from what the page shows:
+// the list under the title "Ingredients", up to the next title.
+function shownIngredients(html) {
+  const at = /<h([1-6])\b[^>]*>(?:\s|<[^>]+>)*(?:ingredients?|ingredientes|ingr[ée]dients|zutaten|ingredienti)\s*:?\s*(?:<[^>]+>\s*)*<\/h\1>/i.exec(html); if (!at) return [];
+  const rest = html.slice(at.index + at[0].length).replace(/<(script|style|svg|template)\b[\s\S]*?<\/\1>/gi, " "), end = rest.search(/<h[12]\b|<\/main>|<footer\b/i);
+  return [...(end < 0 ? rest : rest.slice(0, end)).matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => clean(m[1])).filter((l) => l && l.length < 200).slice(0, 100);
+}
 function recipeFromPage(html) {
   for (const [, raw] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     const data = readLd(raw);
     const n = findNode(data); if (!n) continue;
-    const r = fromNode(n); if (r.ingredients.length || r.steps.length) return r;
+    const r = fromNode(n); if (r.steps.length && !r.ingredients.length) r.ingredients = shownIngredients(html); if (r.ingredients.length || r.steps.length) return r;
   }
   const props = (name) => [...html.matchAll(new RegExp(`<(\\w+)[^>]*itemprop=["']${name}["'][^>]*>([\\s\\S]*?)</\\1>`, "gi"))].map((m) => m[2]);
   const ingredients = [...props("recipeIngredient"), ...props("ingredients")].map(clean).filter(Boolean), title = clean((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1]);
