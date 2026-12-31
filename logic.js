@@ -227,19 +227,17 @@ const minutes = (r) => (r.prep == null && r.cook == null ? null : (r.prep || 0) 
 
 // filters: { season: ["Summer"], ... }. Within a group any match counts; across groups all must match.
 function findRecipes(recipes, query = "", filters = {}, sort = "title", state = { user: {} }) { // sort can also be a function
-  const finds = typeof asked === "function" ? asked : require("./words.js").asked;
+  const fits = query.trim() ? (typeof searchFor === "function" ? searchFor : require("./words.js").searchFor)(query, recipes) : null, near = new Map();
   const hits = recipes.filter((r) => {
-    const tags = recipeTags(r);
-    const text = [r.title, r.intro, ...Object.values(tags).flat(), ...r.ingredients.map((i) => i.name)].join(" ");
-    return finds(text, query) &&
-      Object.entries(filters).every(([g, vals]) => !vals.length || (g === "who" ? !(r.of || r.by || r.theirs) : vals.some((v) => (tags[g] || []).includes(v))));
+    const fit = fits?.(r); if (fits && !fit) return false; if (fit) near.set(r, sort === "time" || sort === "rating" ? +(fit.at > 9) : fit.at); const tags = recipeTags(r);
+    return Object.entries(filters).every(([g, vals]) => !vals.length || (g === "who" ? !(r.of || r.by || r.theirs) : vals.some((v) => (tags[g] || []).includes(v))));
   });
   const by = typeof sort === "function" ? sort : {
     title: () => 0,
     time: (a, b) => (minutes(a) ?? 1e9) - (minutes(b) ?? 1e9),
     rating: (a, b) => userOf(state, b).rating - userOf(state, a).rating,
   }[sort];
-  return hits.sort((a, b) => by(a, b) || a.title.localeCompare(b.title));
+  return hits.sort((a, b) => (near.get(a) || 0) - (near.get(b) || 0) || by(a, b) || a.title.localeCompare(b.title)); // what has it in the name comes first
 }
 
 function formatQty(q, unit) {

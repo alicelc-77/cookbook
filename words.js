@@ -527,4 +527,62 @@ const { whatIs, inEnglish, foodsIn, restOf } = (() => {
 const PLANT_MADE = /\b(?:vegan|vegetarian|veggie|plant[- ]based) [^,;]+|[^,;]+ (?:vegane?s?|vegetale?s?|vegetarian[ao]s?|vegetariennes?|vegetariens?)\b|\b(?:mushroom oyster sauce|kombu dashi|soy cooking cream)\b/g;
 // What a text holds that isn't a plant: "meat", "fish", "egg", "milk" or "honey". Foods that were read decide; other words go by the lists.
 const naturesOf = (text) => { const t = lettersOf(text).replace(PLANT_MADE, "plants").replace(PLANTY, "plants"), rest = restOf(t), out = new Set(foodsIn(t).map((f) => f.nature).filter(Boolean)); if (ANIMAL.test(rest)) out.add("meat"); if (DAIRY.test(rest)) out.add("milk"); return out; };
-if (typeof module !== "undefined") { module.exports = { asked, unitsOf, FOOD_WORDS, whatIs, inEnglish, foodsIn, naturesOf }; Object.assign(globalThis, { whatIs, inEnglish, foodsIn, naturesOf }); }
+// The search. A word finds what starts with it, never the middle of another word, and a food finds itself in every language: "pollo"
+// is in a recipe with chicken thighs, not in one with chicken stock. Small words such as "en" or "with" only help with the order.
+const { searchFor } = (() => {
+  const FILLERS = new Set("a al alla allo and au aux avec con da dans das de del della delle der des di die do du e el en et for from fur il in la las le les lo los mit no o of ohne or os ou para per pour sans senza sin sur the to todo um un una und une uno with y zu".split(" "));
+  const list = (t) => t.split(",");
+  const FAMILY = { fish: list("salmon,tuna,cod,hake,trout,sardine,anchovy,mackerel,sea bass,halibut"), seafood: list("prawn,mussel,clam,scallop,squid,octopus,crab,oyster,lobster"), meat: list("beef,veal,lamb,rabbit,mince,meatball,steak,venison,sausage,chorizo,butifarra,pork,bacon,ham,pancetta,prosciutto,chicken,turkey,duck"),
+    pork: list("bacon,ham,pancetta,prosciutto,chorizo"), sausage: ["chorizo", "butifarra"], cheese: list("goat cheese,parmesan,cottage cheese,ricotta,mozzarella,feta,gorgonzola,mascarpone,pecorino,gruyere,cream cheese"), mushroom: list("chanterelle,porcini,oyster mushroom,shiitake,morel,enoki,milk caps,chestnut mushroom"),
+    pasta: ["lasagne"], noodle: ["rice noodle", "egg noodle"], bean: ["white bean", "kidney bean", "butter beans"], tomato: ["tinned tomatoes", "sun-dried tomato", "tomato sauce", "tomato paste"], coconut: ["coconut milk", "coconut cream"], cabbage: ["red cabbage", "savoy cabbage", "chinese cabbage"], egg: ["egg yolk", "egg white"], curry: ["curry powder", "curry paste"], miso: ["miso paste"], stock: ["chicken stock", "beef stock", "fish stock", "vegetable stock"], milk: ["buttermilk"], sesame: ["sesame seed"], onion: ["spring onion", "shallot"], oil: ["coconut oil", "vegetable oil", "sesame oil", "truffle oil"], sugar: ["brown sugar"] };
+  // Kinds of recipe, for the tags: the tag, then what people call it.
+  const KINDS = Object.entries({ Soup: "soup,soupe,potage,veloute,sopa,suppe,zuppa,minestra", Salad: "salad,salade,ensalada,salat,insalata", Dessert: "dessert,desserts,postre,postres,nachtisch,nachspeise,dolce,dolci", Starter: "starter,entree,entrante,vorspeise,antipasto", Side: "side,accompagnement,guarnicion,beilage,contorno", Drink: "drink,boisson,bebida,getrank,bevanda", Dinner: "dinner,diner,cena,abendessen", Lunch: "lunch,dejeuner,almuerzo,mittagessen,pranzo", Vegetarian: "vegetarian,vegetarien,vegetarienne,vegetariano,vegetariana,vegetarisch,veggie", Vegan: "vegan,vegane,vegano,vegana", Spring: "spring,printemps,primavera,fruhling", Summer: "summer,verano,sommer,estate", Autumn: "autumn,automne,otono,herbst,autunno", Winter: "winter,hiver,invierno,inverno", Easy: "easy,facile,facil,einfach", Spanish: "spanish,espagnol,espanol,espanola,spanisch", Asian: "asian,asiatique,asiatico,asiatica,asiatisch" }).map(([tag, w]) => [tag, list(w)]);
+  const fold = (t) => lettersOf(t).replace(/æ/g, "ae"), split = (t) => fold(t).split(/[^a-z0-9]+/).filter(Boolean), names = new Map(), firsts = new Set(), end = /^(?:s|es|x|n|en|e|er)$/, same = (a, b) => a === b || a === `${b}s` || b === `${a}s` || (Math.min(a.length, b.length) > 3 && ((a.startsWith(b) && end.test(a.slice(b.length))) || (b.startsWith(a) && end.test(b.slice(a.length)))));
+  const put = (en, w) => { const n = split(w).join(" "); if (n) (names.get(n) || names.set(n, new Set()).get(n)).add(en); };
+  for (const line of `${FOOD_WORDS.trim()}\n${MORE_FOODS.trim()}`.split("\n")) { const all = line.split(/[|,]/).map((w) => w.trim().replace(/^[?=]/, "")).filter(Boolean); for (const w of all) put(all[0], w); }
+  for (const x of ITALIAN.split("|")) { const [en, words] = x.split(":"); for (const w of words.split(",")) put(en, w); }
+  for (const n of names.keys()) n.split(" ").forEach((w) => firsts.add(w)); for (const [, ws] of KINDS) ws.forEach((w) => firsts.add(w));
+  const exact = (p) => { if (names.has(p)) return [...names.get(p)]; const near = [...names.keys()].filter((n) => same(n, p)); return near.flatMap((n) => [...names.get(n)]); };
+  const wider = (foods) => new Set(foods.flatMap((f) => [f, ...(FAMILY[f] || [])]));
+  // What a recipe can be found by, read once.
+  const cards = new WeakMap(), cardOf = (r) => {
+    const old = cards.get(r); if (old && old.title === r.title && old.list === r.ingredients && old.tags === r.tags && old.quiet === r.quiet) return old;
+    const tagsFor = typeof recipeTags === "function" ? recipeTags : require("./logic.js").recipeTags, tags = Object.entries(tagsFor(r)).flatMap(([g, ts]) => (g === "ingredient" ? [] : ts)), all = split(r.title), c = { title: r.title, list: r.ingredients, tags: r.tags, quiet: r.quiet, words: all, line: ` ${all.join(" ")}`, foods: new Set(foodsIn(r.title).map((f) => f.en)), tagged: tags.map((t) => [t, split(t)]), rows: r.ingredients.map((i) => ({ name: i.name, foods: foodsIn(i.name).map((f) => f.en), words: split(restOf(i.name)), whole: split(i.name).join(" ") })) };
+    cards.set(r, c); return c;
+  };
+  // One mistake in a longer word, for a word that nothing starts with.
+  const slip = (a, b) => { // how far "a" is from the start of "b": 0, 1 or more
+    let row = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = next; } return Math.min(...row);
+  };
+  const mend = (w, recipes) => {
+    if (w.length < 4 || FILLERS.has(w) || [...firsts].some((x) => x.startsWith(w))) return w; const own = recipes.flatMap((r) => { const c = cardOf(r); return [...c.words, ...c.tagged.flatMap((t) => t[1]), ...c.rows.flatMap((i) => i.whole.split(" "))]; });
+    if (own.some((x) => x.startsWith(w) || (w.length > 4 && x.includes(w)))) return w; const near = (all) => all.find((x) => x.length > 3 && x[0] === w[0] && slip(w, x) <= (w.length > 7 ? 2 : 1)); return near(own) || near([...firsts]) || w;
+  };
+  // Gives back what tells how well a recipe fits: null when it doesn't, or { at, by }, where a lower "at" is closer: under 10 it is
+  // in the name, under 20 in a tag, and from there on in an ingredient, which "by" then names.
+  function searchFor(query, recipes = []) {
+    const typed = split(query).map((w) => mend(w, recipes)), units = [], full = ` ${typed.join(" ")}`;
+    for (let i = 0; i < typed.length;) { let n = Math.min(4, typed.length - i); for (; n > 1; n--) if (exact(typed.slice(i, i + n).join(" ")).length) break; units.push(typed.slice(i, i + n)); i += n; }
+    const real = units.filter((u) => u.length > 1 || (!FILLERS.has(u[0]) && u[0].length > 1)), wanted = (real.length ? real : units).map((words) => {
+      const p = words.join(" "), known = exact(p), last = words === units.at(-1), foods = wider(known.length ? known : words.length === 1 && p.length > 2 ? [...names].filter(([n]) => !n.includes(" ") && n.startsWith(p)).flatMap(([, en]) => [...en]) : []);
+      const kinds = KINDS.filter(([, ws]) => ws.some((w) => w === p || (p.length > 3 && w.startsWith(p)))).map(([t]) => t); return { words, p, known: known.length > 0, foods, kinds, last };
+    });
+    const one = (u, c) => {
+      if (u.words.every((w) => c.words.some((x) => same(x, w)))) return { at: 0 };
+      if (u.words.every((w) => c.words.some((x) => x.startsWith(w)))) return { at: 1 };
+      if (u.foods.size && (u.known || u.p.length > 3) && [...c.foods].some((f) => u.foods.has(f))) return { at: 3 };
+      if (!u.known && u.p.length > 4 && c.words.some((x) => x.includes(u.p))) return { at: 4 };
+      const tag = c.tagged.find(([t, ws]) => u.kinds.includes(t) || u.words.every((w) => ws.some((x) => x.startsWith(w)))); if (tag) return { at: 10, by: tag[0] };
+      if (!u.known && u.p.length < 3) return null; const start = ` ${u.p}`, row = c.rows.find((i) => i.foods.some((f) => u.foods.has(f)) || (u.known && ` ${i.whole}` === start) || (!u.known && ` ${u.words.length > 1 ? i.whole : i.words.join(" ")}`.includes(start)));
+      return row ? { at: 20, by: row.name } : null;
+    };
+    const whole = typed.length > 2 && recipes.some((r) => cardOf(r).line.includes(full)); // most of a name, so that recipe is the one
+    return (r) => {
+      const c = cardOf(r); if (!typed.length) return { at: 0 }; let at = 0, by = "";
+      for (const u of wanted) { const x = one(u, c); if (!x) return null; if (x.at >= at) { at = x.at; if (x.by) by = x.by; } }
+      if (whole && at > 9) return null; if (at < 10 && typed.length > 1) at = c.line.includes(full) ? 0 : at + 1; else if (at < 10 && at && c.line.startsWith(full)) at = 0.5; return { at, by: at < 10 ? "" : by };
+    };
+  }
+  return { searchFor };
+})();
+if (typeof module !== "undefined") { module.exports = { searchFor, asked, unitsOf, FOOD_WORDS, whatIs, inEnglish, foodsIn, naturesOf }; Object.assign(globalThis, { searchFor, whatIs, inEnglish, foodsIn, naturesOf }); }

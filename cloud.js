@@ -226,6 +226,11 @@ const cloud = (() => {
         keepPass(lost); lost = null; try { await enter(false); } catch (e) { keepPass(null); throw why(e); } await guest();
       },
       async invitation(id) { if (!uuid(id)) return null; const x = await (pass ? mine : ask)("/rest/v1/rpc/see_invite", { body: { invite: id } }); return x && { ...x, face: goodFace(x.face) }; },
+      async recipe(id) { // what is behind a link to one recipe
+        if (!uuid(id)) return null; const x = await (pass ? mine : ask)("/rest/v1/rpc/see_recipe", { body: { link: id } }); if (!x || !/^[\w-]{1,80}$/.test(x.item)) return null;
+        const r = cloud.recipes([...(x.doc?.made ? [] : [{ id: "", doc: { only: [x.item] } }]), ...(x.doc ? [{ id: x.item, doc: x.doc }] : [])])[0]; return r && { r, mine: x.mine === true, name: String(x.from || "A friend").slice(0, 40), face: goodFace(x.face) };
+      },
+      async recipeLink(item, yes = true) { await flush(); const id = await rpc("recipe_link", { item_id: item, yes }); if (yes && !uuid(id)) throw no("busy"); return id; },
       async openLink(fresh) { const id = await rpc("my_link", { fresh: !!fresh }); if (!uuid(id)) throw no("busy"); return id; }, // one link for all friends
       async link(email, book, home) { // an invitation without an email, for a link they send themselves
         const x = await rpc("make_invite", { to_email: email || "", book_id: book || null, as_home: !!home }).catch((e) => { throw no(/too many/.test(e.said) ? "many" : "busy", e.status); }); if (!uuid(x?.id)) throw no("busy"); return x.id;

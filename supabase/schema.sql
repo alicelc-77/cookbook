@@ -76,6 +76,18 @@ create index if not exists handed_taker on public.handed (taker);
 alter table public.handed enable row level security; -- only through these functions
 revoke all on public.handed from anon, authenticated;
 
+-- A link to one recipe, for people without an account. The random id is the secret: who has the link sees that recipe as it is now, and
+-- nothing else of whoever sent it. It works until it is turned off.
+create table if not exists public.recipe_links (
+  id uuid primary key default gen_random_uuid(),
+  sender uuid not null references auth.users on delete cascade,
+  item text not null check (item ~ '^[A-Za-z0-9_-]{1,80}$'),
+  made_at timestamptz not null default now(),
+  unique (sender, item)
+);
+alter table public.recipe_links enable row level security; -- only through these functions
+revoke all on public.recipe_links from anon, authenticated;
+
 alter table public.homes enable row level security; -- the same for these three: only through the functions
 alter table public.mates enable row level security;
 alter table public.book_people enable row level security;
@@ -379,11 +391,39 @@ language sql stable security definer set search_path = '' as $$
 $$;
 create or replace function public.close_handed(which uuid) returns void language sql security definer set search_path = '' as $$ delete from public.handed where id = which and taker = auth.uid() $$;
 
+-- My link to a recipe, made when there is none yet. Without "yes" the link stops working, and a later one is a new one.
+create or replace function public.recipe_link(item_id text, yes boolean default true) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); made uuid;
+begin
+  if me is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  if not yes then delete from public.recipe_links l where l.sender = me and l.item = item_id; return null; end if;
+  select l.id into made from public.recipe_links l where l.sender = me and l.item = item_id; if made is not null then return made; end if;
+  if (select count(*) from public.recipe_links l where l.sender = me) >= 500 then raise exception 'too many links'; end if;
+  insert into public.recipe_links (sender, item) values (me, item_id) returning id into made;
+  if public.see_recipe(made) is null then raise exception 'not yours to share' using errcode = '42501'; end if;
+  return made;
+end $$;
+
+-- What somebody with the link sees: the recipe, and the name and character of who sent it. Notes, ratings and everything else stay out.
+-- Without a doc it is one of the recipes that the first cook book came with.
+create or replace function public.see_recipe(link uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('item', l.item, 'doc', r.doc, 'from', c.card ->> 'name', 'face', c.card ->> 'face', 'mine', coalesce(l.sender = auth.uid(), false))
+  from public.recipe_links l cross join lateral (select public.card(l.sender) as card) c
+  left join lateral (select (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each(d.doc) as x(k, v) where k in ('made', 'edit', 'image', 'at', 'binned')) as doc
+    from public.docs d where d.part = 'user' and d.id = l.item and (d.owner = l.sender or public.is_recipe(d.doc) and public.lives_with(l.sender, d.owner))
+    order by public.is_recipe(d.doc) desc, d.owner = l.sender desc limit 1) r on true
+  where l.id = link and not coalesce((r.doc ->> 'binned')::boolean, false)
+    and (r.doc is not null and r.doc ? 'made' or exists (select 1 from public.docs a where a.owner = l.sender and a.part = 'app' and a.id = 'account' and a.doc ->> 'fresh' = 'false'))
+$$;
+
 -- A free project goes to sleep after a week without visitors. The app calls this once a day.
 create or replace function public.awake() returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.docs) or true $$;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.see_invite(uuid), public.awake() to anon, authenticated;
+grant execute on function public.see_invite(uuid), public.see_recipe(uuid), public.awake() to anon, authenticated;
 grant execute on function public.make_invite(text, text, boolean), public.my_link(boolean), public.take_invite(uuid), public.my_friends(), public.drop_friend(uuid), public.friend_recipes(uuid), public.friend_shelf(uuid),
-  public.hand_over(uuid[], text, text, text), public.my_handed(), public.close_handed(uuid),
+  public.hand_over(uuid[], text, text, text), public.my_handed(), public.close_handed(uuid), public.recipe_link(text, boolean),
   public.my_home(), public.near_docs(timestamptz), public.near_save(uuid, text, text, jsonb), public.edit_book(uuid, text, jsonb, text[], text[]), public.book_access(uuid, text, uuid, boolean), public.share_book(text, uuid[]), public.leave_home() to authenticated;

@@ -28,6 +28,10 @@
     {
       "source": "/join/:id",
       "destination": "/api/join?id=:id"
+    },
+    {
+      "source": "/r/:id",
+      "destination": "/api/recipe?id=:id"
     }
   ],
   "headers": [

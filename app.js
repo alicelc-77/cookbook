@@ -107,7 +107,7 @@ function applyChanges() {
     if (!mine.tags) for (const [x, g] of Object.entries(homes())) if (x.length > 3 && !t[g].includes(x) && !Object.values(TAGS).flat().includes(x) && plain(r.title).includes(plain(x))) t[g].push(x); // your tags find new recipes by title
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
   }
-  for (const r of [...friendsOf(store.state), ...Object.values(visitors)].flatMap(allOf)) { // friends' recipes, under your own tag names
+  for (const r of [...friendsOf(store.state), ...Object.values(visitors), ...Object.values(passed)].flatMap(allOf)) { // friends' recipes, under your own tag names
     if (!r.base) { r.base = metricRecipe(r); Object.assign(r, { intro: r.base.intro, steps: r.base.steps, ingredients: r.base.ingredients }); } // one from the server comes with its own base, from before their changes
     const guess = quietTags({ ...r, tags: r.base.tags }), t = sorted(guess.show); r.quiet = allowed(guess.quiet); for (const g in GROUPS) t[g] = staying(g, t[g] || []); t.theme.forEach(colourTag); r.tags = t;
   }
@@ -474,19 +474,24 @@ const pages = {
     return `<a class="back" href="#friend-${esc(id)}/books">${icon("left")}${esc(p.name)}</a><div class="bookhd">${cover(xs.map((x) => x.r))}<div><h1>${esc(b.name)}</h1><p class="by2">${toFriend(p, "whom", `<b>${esc(p.name)}</b>`)}<span>${count(xs.length)}</span></p></div></div>${xs.length ? `<div class="grid">${xs.map(pickCard).join("")}</div>` : `<div class="none"><h2>Nothing in here yet</h2></div>`}`;
   },
   // A friend's recipe is for reading. Everything else starts once it is added to your own.
+  // One recipe behind a link. Whoever has an account can keep it, and anybody else can read it and sign up.
+  see(id) {
+    const f = passed[passKey(id)]; if (f) return pages.theirs(`${f.id}.${f.recipes[0].id}`); void lookIn(id);
+    return lost.has(id) ? `<div class="none"><img src="assets/me-round-orange.svg" alt="" width="122"><h2>${lost.get(id) === "gone" ? "This recipe isn't shared any more" : "The recipe can't be reached"}</h2>${lost.get(id) === "gone" ? "" : `<button class="btn" data-act="lookagain" data-id="${esc(id)}">Try again</button>`}</div>` : ghostPage();
+  },
   theirs(id) {
-    const x = friendRecipe(store.state, id), { f, r } = x, mine = myCopy(store.state, f, r), key = `theirs-${id}`, n = view.serves[key] || r.serves, mins = minutes(r), L = tongueOf(r), said = r.said || [], says = (n) => `<div class="pin">${avatar(f, "")}<span><span class="nt">${esc(L.t(n.text))}</span></span></div>`;
+    const out = !signedIn(), x = friendRecipe(store.state, id), { f, r } = x, mine = myCopy(store.state, f, r), key = `theirs-${id}`, n = view.serves[key] || r.serves, mins = minutes(r), L = tongueOf(r), said = r.said || [], says = (n) => `<div class="pin">${avatar(f, "")}<span><span class="nt">${esc(L.t(n.text))}</span></span></div>`;
     const facts = [...(mins == null ? [] : [[`${r.prep || 0} mins`, "to prepare"], ...(r.cook ? [[`${r.cook} mins`, "to cook"]] : [])]), [n, n === 1 ? "serving" : "servings"]];
-    return `<article class="recipe"><div class="topline"><a class="back" href="#friend-${esc(f.id)}" data-act="back">${icon("left")}Back</a></div>
+    return `<article class="recipe">${out ? "" : `<div class="topline"><a class="back" href="${f.link ? "#home" : `#friend-${esc(f.id)}`}" data-act="back">${icon("left")}Back</a></div>`}
       <div class="lead"><div>${r.tags.theme.length ? `<div class="cats">${r.tags.theme.map(cat).join("")}</div>` : ""}<h1>${esc(L.t(r.title))}</h1>
       <p class="by2">${toFriend(f, "whom", `<b>${esc(f.name)}</b>`)}${f.example ? "<span>Example</span>" : r.link ? `<span>from ${site(r)}</span>` : ""}</p>${r.intro ? `<p class="intro">${esc(L.t(r.intro))}</p>` : ""}
       <ul class="facts">${facts.map(([b, l]) => `<li><b>${b}</b>${l}</li>`).join("")}${said.length ? `<li><a href="#theirs-${esc(id)}" data-act="totheirnotes"><b>${said.length}</b>${said.length === 1 ? "note" : "notes"}</a></li>` : ""}</ul>
-      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "bookmark")}<span>${mine ? "Open your copy" : "Save to a cookbook"}</span></button>${mine ? `<button class="round" data-act="savein" data-id="${esc(mine)}" aria-label="Choose cookbooks" title="Choose cookbooks">${icon("bookmark")}</button>` : ""}${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${dots3(key)}</div>
+      <div class="keep"><button class="btn ${mine ? "full" : ""}" data-act="keep" data-id="${esc(id)}">${icon(mine ? "check" : "bookmark")}<span>${mine ? "Open your copy" : "Save to a cookbook"}</span></button>${mine ? `<button class="round" data-act="savein" data-id="${esc(mine)}" aria-label="Choose cookbooks" title="Choose cookbooks">${icon("bookmark")}</button>` : ""}${guestRecipe(r.id)?.f.id === f.id && isGuest(r.id) ? `<a class="btn light" href="#edit-${esc(r.id)}">${icon("edit")}Edit</a>` : ""}${out ? "" : dots3(key)}</div>
       ${r.stars ? `<div class="rate"><span>${esc(f.name)}'s rating</span><div class="stars still" role="img" aria-label="${r.stars} out of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= r.stars ? "full" : ""}">${icon("star")}</i>`).join("")}</div></div>` : ""}
-      <div class="kind">${["occasion", "diet", "dish", "level", "season"].flatMap((g) => r.tags[g].map((t) => `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`)).join("")}</div></div>${pic(r)}</div>
+      <div class="kind">${["occasion", "diet", "dish", "level", "season"].flatMap((g) => r.tags[g].map((t) => out ? `<span class="tag" ${paint(dress(g, t))}>${esc(t)}</span>` : `<button class="tag" ${paint(dress(g, t))} data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`)).join("")}</div></div>${pic(r)}</div>
       ${L.bar(key)}<div class="cols" ${L.attrs}><section><h2>${esc(L.t("Ingredients"))}</h2><div class="serves"><button data-act="serve" data-id="${esc(key)}" data-d="-1" ${n < 2 ? "disabled" : ""} aria-label="Fewer servings">${icon("minus")}</button><b>${serves(r, n)}</b><button data-act="serve" data-id="${esc(key)}" data-d="1" ${n > 19 ? "disabled" : ""} aria-label="More servings">${icon("plus")}</button></div><ul class="ings">${scale(r, n).map((i) => `<li class="${L.cls}">${ingLine(L.ing(i))}</li>`).join("")}</ul></section>
       <section><h2>${esc(L.t("Directions"))}</h2>${said.some((x) => x.step == null) ? `<div class="whole" role="group" aria-label="Notes on the whole recipe">${said.filter((x) => x.step == null).map(says).join("")}</div>` : ""}<ol class="steps">${r.steps.map((s, i) => `<li class="${L.cls}"><b>${i + 1}</b><div>${esc(L.t(s))}${said.filter((x) => x.step === i).map(says).join("")}</div></li>`).join("")}</ol></section></div>
-      ${said.length ? `<section class="notes"><h2>Notes</h2><ul class="talk">${said.map((x) => `<li>${avatar(f)}<div><small><b>${esc(f.name)}</b>${x.at ? ` · ${new Date(x.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""} · ${x.step == null ? "Whole recipe" : `Step ${+x.step + 1}`}</small><p>${esc(L.t(x.text))}</p></div></li>`).join("")}</ul></section>` : ""}</article>`;
+      ${said.length ? `<section class="notes"><h2>Notes</h2><ul class="talk">${said.map((x) => `<li>${avatar(f)}<div><small><b>${esc(f.name)}</b>${x.at ? ` · ${new Date(x.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""} · ${x.step == null ? "Whole recipe" : `Step ${+x.step + 1}`}</small><p>${esc(L.t(x.text))}</p></div></li>`).join("")}</ul></section>` : ""}</article>${out ? `<section class="joinin"><div><h2>Keep this one and start your own cookbook</h2><div class="again2"><a class="btn" href="#signup">Sign up</a><a class="link" href="#login">Log in</a></div></div><div class="gang" aria-hidden="true">${["side-lime", "tall-purple", "round-orange", "small-rose"].map((n) => `<img src="assets/me-${n}.svg" alt="">`).join("")}</div></section>` : ""}`;
   },
   // Phone: a list of the week by day. Wider screens: a calendar with one row for lunch and one for dinner.
   planner() {
@@ -511,6 +516,19 @@ const pages = {
   },
 };
 
+const passKey = (id) => `l${id.replace(/-/g, "")}`, lost = new Map(), looking = new Set(); // lost: links that lead nowhere, with why
+async function lookIn(id) {
+  if (looking.has(id) || lost.has(id) || signedIn() && !store.ready) return; looking.add(id);
+  let x = null, why = "gone"; try { x = await account.recipe(id); } catch { why = "later"; } looking.delete(id);
+  if (x) { const key = passKey(id); passed[key] = { id: key, name: x.name, face: x.face, link: id, recipes: [x.r] }; } else lost.set(id, why);
+  if (route()[0] !== "see" || route()[1] !== id) return; if (x?.mine && signedIn() && recipe(x.r.id)) return location.replace(`#recipe-${x.r.id}`);
+  render(); keepIt(id);
+}
+// Whoever pressed Save before they had an account doesn't have to press it again.
+function keepIt(id) {
+  const f = passed[passKey(id)]; if (!f || !signedIn() || !store.ready || kept("keepit") !== id) return; kept("keepit", "");
+  if (!myCopy(store.state, f, f.recipes[0])) acts.keep({ id: `${f.id}.${f.recipes[0].id}` });
+}
 // Everything but the landing, the introduction and the forms needs somebody signed in. Null means not known yet.
 // Whoever has things saved from before there was a log out counts as signed in.
 function signedIn() {
@@ -518,6 +536,7 @@ function signedIn() {
   return store.state.app.session?.in ?? Object.values(store.state).some((part) => Object.keys(part).length > 0);
 }
 function route() {
+  if (location.hash.startsWith("#see-") && cloud.on && signedIn() !== null) return ["see", location.hash.slice(5)];
   if (arriving() && signedIn() && !/^#?(home)?$/.test(location.hash) && !location.hash.startsWith("#join-")) return ["soon", location.hash.slice(1)];
   const h = location.hash.slice(1);
   if (signedIn() === false) return [door.is(h) ? h : "start"];
@@ -545,7 +564,8 @@ function render() {
   const known = signedIn(); document.documentElement.classList.toggle("wait", known === null);
   if (known === null) { $("#hero").hidden = false; $("#hero").className = homeGround(); return; } // a moment of plain colour rather than the wrong page
   if (store.ready) kept("session", known ? "in" : "out");
-  if (!known) { $("#hero").hidden = true; $("#main").innerHTML = ""; document.title = "Cook Book"; return door.show(route()[0], homeGround()); } door.hide();
+  const guest = !known && route()[0] === "see"; document.documentElement.classList.toggle("visit", guest); // somebody without an account, with a link to one recipe
+  if (!known && !guest) { $("#hero").hidden = true; $("#main").innerHTML = ""; document.title = "Cook Book"; return door.show(route()[0], homeGround()); } door.hide();
   const [name, id] = route(), old = $(".tray")?.scrollLeft, strips = [...document.querySelectorAll(".strip")].map((s) => s.scrollLeft);
   $("#hero").hidden = name !== "home" || (view.folded && RECIPES.length > 0); document.documentElement.classList.toggle("folded", name === "home" && $("#hero").hidden); $("#first").innerHTML = "";
   dress1($("#bar .me img"), faceSrc()); // the landing page has its own, below
@@ -555,7 +575,7 @@ function render() {
   if (old && $(".tray")) $(".tray").scrollLeft = old;
   const tab = $("#main .tabs [aria-current]"); if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - (tab.parentNode.clientWidth - tab.offsetWidth) / 2;
   document.querySelectorAll(".strip").forEach((s, i) => { s.scrollLeft = strips[i] || 0; }); if ($(".firsts")) view.met = true; zone(); const five = $("#main .five"); if (five && !greeted) clap(five); greeted = !!five;
-  document.title = name === "theirs" ? `${friendRecipe(store.state, id).r.title} · Cook Book` : name === "recipe" ? `${recipe(id).title} · Cook Book` : name === "season" ? `${crop(id).name} · Cook Book` : "Cook Book";
+  document.title = name === "see" ? `${passed[passKey(id)]?.recipes[0].title || "Recipe"} · Cook Book` : name === "theirs" ? `${friendRecipe(store.state, id).r.title} · Cook Book` : name === "recipe" ? `${recipe(id).title} · Cook Book` : name === "season" ? `${crop(id).name} · Cook Book` : "Cook Book";
 }
 // The tags in the edit page wait there too, until the recipe is saved.
 const picked = {}; // recipe: its tags as they will be
@@ -898,7 +918,7 @@ const SENDS = [["photo", "With picture"], ["card", "No picture"], ["text", "Text
 async function sendDialog(id, as = view.sendAs || "photo") {
   const [r, n] = printing({ id }), b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" data-id="${id}">${icon(ic)}${label}</button>`;
   const kept = $("#dlg").open && $("#dlg #ways"); view.sendAs = as; dropShot();
-  if (!kept) dialog("Share recipe", `${sendBox(id)}<div class="seg sendas" role="group" aria-label="Share it">${SENDS.map(([k, l]) => `<button data-act="sendas" data-id="${id}" data-k="${k}">${l}</button>`).join("")}</div><div class="paper shot1"></div><div class="bar" id="ways"></div>`);
+  if (!kept) dialog("Share recipe", `${sendBox(id)}${linkRow(id)}<div class="seg sendas" role="group" aria-label="Share it">${SENDS.map(([k, l]) => `<button data-act="sendas" data-id="${id}" data-k="${k}">${l}</button>`).join("")}</div><div class="paper shot1"></div><div class="bar" id="ways"></div>`);
   for (const x of document.querySelectorAll("#dlg .sendas button")) x.setAttribute("aria-pressed", x.dataset.k === as);
   const box = $("#dlg .shot1"), here = () => box.isConnected && view.sendAs === as && $("#dlg").open; box.scrollTop = 0;
   const ways = (html) => { $("#ways").innerHTML = html; if (!kept) $("#ways .btn")?.focus({ preventScroll: true }); };
@@ -939,7 +959,7 @@ function fillDialog(book) {
 }
 // Yours first. What friends have stands apart, with their badge, and comes with a copy of your own.
 function fills(book, q) {
-  const b = booksOf(store.state)[book], inTitle = (r) => asked(r.title, q), first = (all, of) => (q.trim() ? [...all.filter((x) => inTitle(of(x))), ...all.filter((x) => !inTitle(of(x)))] : all), mine = first(findRecipes(RECIPES, q), (r) => r), guests = recipesIn(b).filter((r) => r.theirs && inTitle(r)), theirs = first(findTheirs(store.state, q, {}).filter((x) => !b.recipes.includes(x.r.id) || recipe(x.r.id)), (x) => x.r), cut = q.trim() && theirs.length && mine.length > 7 && view.allMine !== q ? 5 : 1e6, by = (r) => store.state.user[r.id]?.by;
+  const b = booksOf(store.state)[book], fits = searchFor(q, RECIPES), inTitle = (r) => fits(r)?.at < 10, first = (all, of) => (q.trim() ? [...all.filter((x) => inTitle(of(x))), ...all.filter((x) => !inTitle(of(x)))] : all), mine = first(findRecipes(RECIPES, q), (r) => r), guests = recipesIn(b).filter((r) => r.theirs && inTitle(r)), theirs = first(findTheirs(store.state, q, {}).filter((x) => !b.recipes.includes(x.r.id) || recipe(x.r.id)), (x) => x.r), cut = q.trim() && theirs.length && mine.length > 7 && view.allMine !== q ? 5 : 1e6, by = (r) => store.state.user[r.id]?.by;
   const row = (r, has, attrs, sub) => `<button class="mini" ${attrs} data-book="${esc(book)}" aria-pressed="${has}">${pic(r)}<span>${esc(r.title)}${sub}</span>${icon(has ? "check" : "plus")}</button>`;
   const inside = guests.length ? `<section><h3>Added by others <small>${guests.length}</small></h3><div class="pick">${guests.map((r) => row(r, true, `data-act="inbook" data-id="${esc(r.id)}"`, `<small class="who2">${dot(r.theirs.f)}${esc(r.theirs.f.name)}</small>`)).join("")}</div></section>` : "";
   if (!mine.length && !theirs.length && !guests.length) return `<p class="none">Nothing found for "${esc(q)}".</p>`;
@@ -950,7 +970,7 @@ function fills(book, q) {
 // Reading a recipe in another language. The original stays as it is; diet, amounts and the shopping list work from it.
 const TONGUES = { en: "English", fr: "Français", es: "Español", it: "Italiano", de: "Deutsch", pt: "Português", nl: "Nederlands", ca: "Català", pl: "Polski", ro: "Română", sv: "Svenska", da: "Dansk", el: "Ελληνικά", tr: "Türkçe", uk: "Українська", ar: "العربية", hi: "हिन्दी", zh: "中文", ja: "日本語", ko: "한국어", vi: "Tiếng Việt" };
 view.tongue = {};
-const holds = (r) => [...friendsOf(store.state), ...Object.values(visitors)].find((x) => x.recipes.includes(r));
+const holds = (r) => [...friendsOf(store.state), ...Object.values(visitors), ...Object.values(passed)].find((x) => x.recipes.includes(r));
 const tongueKey = (r) => { const f = holds(r); return f ? `theirs-${f.id}.${r.id}` : r.id; };
 function tongueOf(r) {
   const x = view.tongue[tongueKey(r)], t = (s) => (x && Object.hasOwn(x.words, s) ? x.words[s] : s), fresh = x?.fresh; 
@@ -1048,6 +1068,7 @@ function sendBox(id) {
   const l = canGet(), h = chosen("recipe", id); if (!l.length || id.startsWith("theirs-")) return "";
   return `<div class="handbox"><h3>To a friend</h3><div class="faces" role="group" aria-label="Friends">${l.map(([k, p]) => `<button type="button" data-act="handto" data-p="${esc(k)}" aria-pressed="${h.to.includes(k)}">${avatar(p)}<span>${esc(p.name)}</span></button>`).join("")}</div>${handForm(h)}</div><h3 class="or2">Anywhere else</h3>`;
 }
+const linkRow = (id) => (id.startsWith("theirs-") ? "" : `<div class="linkrow"><button class="btn light" data-act="reclink" data-id="${esc(id)}">${icon("link")}Copy link</button>${store.state.app.links?.[id] ? `<button class="link" data-act="unlink" data-id="${esc(id)}">Turn off the link</button>` : ""}</div>`);
 async function handOver(f) {
   const h = view.hand, btn = $(".btn", f), oops = $(".oops", f), book = h.kind === "book", names = nameList(h.to.map((k) => store.state.people[k]?.name || EXAMPLE.name)); if (!h?.to.length || btn.disabled) return;
   const uids = h.to.map((k) => store.state.people[k]).filter((p) => p?.uid && p.joined).map((p) => p.uid); h.note = $("textarea", f).value.trim(); oops.textContent = "";
@@ -1331,13 +1352,20 @@ const acts = {
   unbin(d) { $("#toast").classList.remove("show"); store.change((s) => setUser(s, d.id, { binned: false })); go(`#recipe-${d.id}`); },
   close: () => $("#dlg").close(),
   sure(d) { store.change((s) => setUser(s, d.id, { unsure: [] })); toast("Good to go"); },
+  lookagain(d) { lost.delete(d.id); render(); },
+  async reclink(d) {
+    if (!account.live) return toast("Links work on the live site, not in this preview.");
+    return acts.copyurl(async () => { const id = await account.recipeLink(d.id); store.change((s) => setApp(s, "links", { [d.id]: id })); return `${location.origin}/r/${id}`; }, { copied: "Link copied. Only people with the link can open it.", title: "Link to this recipe", text: "Copy this link and send it to anyone." });
+  },
+  async unlink(d) { try { await account.recipeLink(d.id, false); } catch { return toast("The link couldn't be turned off. Try again."); } store.change((s) => setApp(s, "links", { [d.id]: null })); const l = $("#dlg .linkrow"); if (l) l.outerHTML = linkRow(d.id); toast("Link turned off"); },
   keep(d) {
-    const x = friendRecipe(store.state, d.id), had = myCopy(store.state, x.f, x.r); if (had) return go(`#recipe-${had}`);
+    const x = friendRecipe(store.state, d.id); if (!signedIn()) { kept("keepit", x.f.link); return go("#signup"); }
+    const had = myCopy(store.state, x.f, x.r); if (had) return go(`#recipe-${had}`);
     const twin = !d.sure && twinOf(x.r, x.r.link); if (twin) return twinDialog(twin, () => { $("#dlg").close(); acts.keep({ id: d.id, sure: true }); });
     const find = () => $(`[data-act="keep"][data-id="${CSS.escape(d.id)}"]`), top = find().getBoundingClientRect().top;
     const id = `r${newId()}`; store.change((s) => setUser(s, id, copyOf(x.f, x.r, new Date().toISOString())));
     const b = find(); if (b) scrollBy({ top: b.getBoundingClientRect().top - top, behavior: "instant" }); // your copy appears above, the card stays under the finger
-    b?.classList.add("pop"); b?.focus({ preventScroll: true }); if (route()[0] === "theirs") saveDialog(id); else toast("Added to your recipes", { act: "savein", label: "Choose cookbook", id });
+    b?.classList.add("pop"); b?.focus({ preventScroll: true }); if (["theirs", "see"].includes(route()[0])) saveDialog(id); else toast("Added to your recipes", { act: "savein", label: "Choose cookbook", id });
   },
   allmine() { const i = $("#fillq"), n = document.querySelectorAll("#fills section:not(.fr) .mini").length; view.allMine = i.value; $("#fills").innerHTML = fills(i.dataset.book, i.value); document.querySelectorAll("#fills section:not(.fr) .mini")[n]?.focus({ preventScroll: true }); },
   theirsinbook(d) {
@@ -1661,39 +1689,53 @@ document.addEventListener("input", (e) => {
     nameSave = () => { store.change((s) => setApp(s, "diet", { [id]: value })); if ($("#needs")) $("#needs").innerHTML = needsBox(); }; nameTimer = setTimeout(flush, 400);
   }
   if (el.id === "fillq") { $("#fills").innerHTML = fills(el.dataset.book, el.value); return; }
-  if (el.id === "q2" && document.activeElement === el) { $("#q1").value = el.value; if (route()[0] === "recipes") render(); else { go("#recipes"); } }
+  if (el.id === "q2" && document.activeElement === el) { $("#q1").value = el.value; if (route()[0] === "recipes") render(); } // anywhere else the list under the field is enough, until Enter
 });
 $(".find").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#q1").value; keepSearch(q); hideHints(); $("#q2").value = q; go("#recipes"); });
-// What shows under the search field when it is pressed: the last searches and what came in last. While somebody types on the
-// landing page, the recipes and tags that match. In the bar the page underneath already does that.
+// What shows under the search field when it is pressed: the last searches and what came in last. While somebody types, the recipes
+// that match, those of friends too, and the tags. The landing page makes room for it, and on a phone it takes the whole screen.
 const hints = document.createElement("div"); hints.id = "hints"; hints.hidden = true; hints.setAttribute("role", "group"); hints.setAttribute("aria-label", "Search suggestions"); document.body.append(hints);
 let hinted = null; // the field it belongs to
 const searchKey = () => `searches:${cloud.who?.() || store.book || ""}`, searches = () => { try { const x = JSON.parse(kept(searchKey())); return Array.isArray(x) ? x.filter((s) => typeof s === "string") : []; } catch { return []; } };
 function keepSearch(q) { q = q.trim().replace(/\s+/g, " ").slice(0, 60); if (q.length > 1 && signedIn()) kept(searchKey(), JSON.stringify([q, ...searches().filter((x) => plain(x) !== plain(q))].slice(0, 6))); }
+// The letters that were typed stand out in the name, whatever accents either of them has.
+function marked(title, words) {
+  const at = [...title], low = at.map((c) => plain(c)), on = at.map(() => false), text = low.join(""), of = low.flatMap((c, i) => [...c].map(() => i));
+  for (const w of words) if (w) for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + w.length)) if (w.length > 4 || !/[a-z0-9]/.test(text[i - 1] || " ")) for (let k = 0; k < w.length; k++) on[of[i + k]] = true;
+  return at.map((c, i) => `${on[i] && !on[i - 1] ? "<b>" : ""}${esc(c)}${on[i] && !on[i + 1] ? "</b>" : ""}`).join("");
+}
 function hintsFor(q) {
   const row = (r) => `<a class="mini" href="#recipe-${esc(r.id)}">${pic(r)}<span>${esc(r.title)}</span></a>`, part = (title, more, html) => `<section><div class="hh"><h3>${title}</h3>${more}</div>${html}</section>`;
   const tags = (list) => `<div class="tags">${list.map(([g, t]) => `<button type="button" class="tag" data-act="find" data-g="${g}" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
   if (q.trim()) {
-    const all = findRecipes(RECIPES, q), named1 = (r) => plain(r.title).includes(plain(q.trim())), hits = [...all.filter(named1), ...all.filter((r) => !named1(r))], like = Object.keys(GROUPS).flatMap((g) => tagsIn(g).filter((t) => plain(t).startsWith(plain(q.trim())) && RECIPES.some((r) => recipeTags(r)[g]?.includes(t))).map((t) => [g, t])).slice(0, 4);
-    return `${like.length ? part("Tags", "", tags(like)) : ""}${hits.length ? part("Recipes", hits.length > 4 ? `<button type="button" class="link" data-act="searchfor" data-q="${esc(q)}">See all ${hits.length}</button>` : "", `<div class="hrows">${hits.slice(0, 4).map(row).join("")}</div>`) : ""}` || `<p class="short">Nothing in your recipes matches “${esc(q.trim())}”.</p>`;
+    const want = plain(q.trim()), words = want.split(/\s+/), fits = searchFor(q, RECIPES), near1 = (x) => fits(x) || { at: 99 };
+    const best = (list, of) => list.map((x) => [near1(of(x)).at, x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), hits = best(findRecipes(RECIPES, q), (x) => x), theirs = best(findTheirs(store.state, q, {}).filter((x) => !x.f.example), (x) => x.r), why = (x) => near1(x).by || "";
+    const line = (x, href, by = "") => { const more = [by, why(x)].filter(Boolean).join(" · "); return `<a class="mini hit" href="${href}">${pic(x)}<span>${marked(x.title, plain(x.title).includes(want) || !words.some((w) => w.length > 2) ? words : words.filter((w) => w.length > 2))}${more ? `<small>${esc(more)}</small>` : ""}</span></a>`; };
+    const like = Object.keys(GROUPS).flatMap((g) => tagsIn(g).filter((t) => plain(t).startsWith(want) && RECIPES.some((r) => recipeTags(r)[g]?.includes(t))).map((t) => [g, t])).slice(0, 4), all = hits.length + theirs.length, some = hits.slice(0, 8), rest = theirs.slice(0, Math.max(3, 8 - some.length));
+    return all || like.length ? `${all ? part("Recipes", all > some.length + rest.length ? `<button type="button" class="link" data-act="searchfor" data-q="${esc(q)}">See all ${all}</button>` : "", `<div class="hrows">${some.map((x) => line(x, `#recipe-${esc(x.id)}`)).join("")}${rest.map((x) => line(x.r, `#theirs-${esc(theirId(x))}`, x.f.name)).join("")}</div>`) : ""}${like.length ? part("Tags", "", tags(like)) : ""}` : `<p class="short">Nothing matches “${esc(q.trim())}”.</p>`;
   }
   const last = searches().slice(0, 5), added = RECIPES.filter(addedAt).sort(newest).slice(0, 4);
   return `${last.length ? part("Last searched", `<button type="button" class="link" data-act="nosearches">Clear</button>`, `<div class="tags">${last.map((s) => `<button type="button" class="tag" data-act="searchfor" data-q="${esc(s)}">${icon("clock")}${esc(s)}</button>`).join("")}</div>`) : ""}${added.length ? part("Last added", RECIPES.length > 4 ? `<button type="button" class="link" data-act="lastadded">See all</button>` : "", `<div class="hrows">${added.map(row).join("")}</div>`) : ""}`;
 }
+const seeking = (on, up = 0) => { const d = document.documentElement, was = d.classList.contains("rise") || on; d.classList.toggle("seek", on && phone.matches); d.classList.toggle("rise", on && !phone.matches); if (on) d.style.setProperty("--up", `${up}px`); if (was && !phone.matches) { const end = performance.now() + 380, step = () => { placeHints(); if (performance.now() < end) requestAnimationFrame(step); }; step(); } };
 function placeHints() {
-  if (hints.hidden || !hinted) return; const b = hinted.closest(".search").getBoundingClientRect(), v = window.visualViewport, end = v ? v.offsetTop + v.height : innerHeight;
-  if (b.bottom < 20 || b.top > end) return hideHints(); hints.style.left = `${b.left}px`; hints.style.width = `${b.width}px`; hints.style.top = `${b.bottom + 10}px`; hints.style.maxHeight = `${Math.max(160, end - b.bottom - 22)}px`;
+  if (hints.hidden || !hinted) return; const s = hints.style, v = window.visualViewport, from = v ? v.offsetTop : 0, end = v ? from + v.height : innerHeight;
+  if (document.documentElement.classList.contains("seek")) { document.documentElement.style.setProperty("--vt", `${from}px`); s.left = "0px"; s.width = "100%"; s.top = `${from}px`; s.height = s.maxHeight = `${end - from}px`; return; }
+  const b = hinted.closest(".search").getBoundingClientRect(); s.height = "";
+  if (b.bottom < 20 || b.top > end) return hideHints(); s.left = `${b.left}px`; s.width = `${b.width}px`; s.top = `${b.bottom + 10}px`; s.maxHeight = `${Math.max(160, end - b.bottom - 22)}px`;
 }
 function showHints(field) {
-  if (field.id === "q1" && phone.matches) return; // on a phone the keyboard and the landing leave no room for them
-  if (!store.ready || !signedIn() || (field.id === "q2" && field.value.trim())) return hideHints(); const html = hintsFor(field.value); if (!html) return hideHints();
-  hinted = field; hints.innerHTML = html; if (hints.hidden) { hints.hidden = false; hints.scrollTop = 0; } field.setAttribute("aria-expanded", "true"); placeHints();
+  if (!store.ready || !signedIn()) return hideHints(); const html = hintsFor(field.value); if (!html) return hideHints();
+  const b = field.closest(".search").getBoundingClientRect(), opens = hints.hidden || hinted !== field; hinted = field; hints.innerHTML = html; hints.scrollTop = 0; hints.hidden = false; field.setAttribute("aria-expanded", "true");
+  if (opens) seeking(field.id === "q1", Math.max(0, Math.min(b.top - 120, 470 - (innerHeight - b.bottom)))); placeHints();
 }
-function hideHints() { if (hints.hidden) return; hints.hidden = true; hinted?.setAttribute("aria-expanded", "false"); hinted = null; }
+function hideHints() { if (hints.hidden) return; hints.hidden = true; hinted?.setAttribute("aria-expanded", "false"); hinted = null; seeking(false); }
+$(".find").insertAdjacentHTML("afterbegin", `<button type="button" class="quit" aria-label="Close search">${icon("left")}</button>`); $(".find .quit").addEventListener("click", () => { hideHints(); $("#q1").value = ""; document.activeElement?.blur(); });
+const nearField = (el) => !!(hinted?.closest(".find") || hinted?.closest(".search"))?.contains(el);
 for (const f of [$("#q1"), $("#q2")]) {
   f.setAttribute("aria-controls", "hints"); f.setAttribute("aria-expanded", "false"); f.setAttribute("role", "combobox"); f.setAttribute("autocomplete", "off");
   f.addEventListener("click", () => showHints(f)); f.addEventListener("input", () => showHints(f)); f.addEventListener("change", () => { if (f.id === "q2") keepSearch(f.value); });
-  f.addEventListener("keydown", (e) => { if (e.key === "Escape" && !hints.hidden) { e.preventDefault(); hideHints(); } else if (e.key === "Enter") { if (f.id === "q2") { keepSearch(f.value); hideHints(); } } else if (e.key === "ArrowDown") { e.preventDefault(); if (hints.hidden) showHints(f); $("button, a", hints)?.focus(); } });
+  f.addEventListener("keydown", (e) => { if (e.key === "Escape" && !hints.hidden) { e.preventDefault(); hideHints(); } else if (e.key === "Enter") { if (f.id === "q2") { keepSearch(f.value); hideHints(); if (route()[0] !== "recipes" && f.value.trim()) go("#recipes"); if (phone.matches) f.blur(); } } else if (e.key === "ArrowDown") { e.preventDefault(); if (hints.hidden) showHints(f); $("button, a", hints)?.focus(); } });
 }
 hints.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { const f = hinted; e.preventDefault(); hideHints(); return f?.focus(); } if (!/^Arrow/.test(e.key)) return;
@@ -1701,8 +1743,8 @@ hints.addEventListener("keydown", (e) => {
 });
 hints.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); }); // the field keeps the cursor
 hints.addEventListener("click", (e) => { if (e.target.closest("a, [data-act=find]") && hinted?.value) keepSearch(hinted.value); if (e.target.closest("a, [data-act=find]")) { const q = $("#q1"); hideHints(); if (route()[0] !== "recipes") q.value = $("#q2").value = ""; } });
-document.addEventListener("pointerdown", (e) => { if (!hints.hidden && !hints.contains(e.target) && !hinted?.closest(".search").contains(e.target)) hideHints(); }, true);
-document.addEventListener("focusin", (e) => { if (!hints.hidden && !hints.contains(e.target) && e.target !== hinted) hideHints(); });
+document.addEventListener("pointerdown", (e) => { if (!hints.hidden && !hints.contains(e.target) && !nearField(e.target)) hideHints(); }, true);
+document.addEventListener("focusin", (e) => { if (!hints.hidden && !hints.contains(e.target) && !nearField(e.target)) hideHints(); });
 addEventListener("hashchange", hideHints); addEventListener("scroll", placeHints, { passive: true }); addEventListener("resize", placeHints); visualViewport?.addEventListener("resize", placeHints);
 document.addEventListener("pointerdown", (e) => { if (e.target.closest("#places")) e.preventDefault(); }); // keeps the field from losing focus before the press lands
 document.addEventListener("change", (e) => { if (e.target.dataset.photo) return void pickPhoto(e.target.dataset.photo, e.target.files[0]);
@@ -1788,12 +1830,13 @@ document.addEventListener("focusout", () => setTimeout(() => { if (view.late && 
 $("#dlg").addEventListener("cancel", (e) => { if (e.target === e.currentTarget && unsaved()) e.preventDefault(); }); // Escape doesn't throw away what was typed, the cross does
 store.onchange = (far) => { setTimeout(fillIn, 0); if (far === true || view.calm) return news(); if (route()[0] === "edit" && $(".editf")) return; if (!["note", "name", "city", "kg", "cm", "age"].includes(document.activeElement?.id)) render(); };
 store.onerror = () => { if (!failed) toast("Your last change couldn't be saved. It will be lost when you close the page."); failed = true; };
+$("#bar .end").insertAdjacentHTML("beforeend", `<a class="btn light out1" href="#login">Log in</a><a class="btn out1" href="#signup">Sign up</a>`);
 let was = route()[0]; if (!["recipe", "edit"].includes(was)) view.place = location.hash; view.folded = was !== "home" && !door.is(was); history.scrollRestoration = "manual";
 addEventListener("hashchange", (e) => {
   const l = view.leaving; view.leaving = null; if (l && location.hash !== l) { history.replaceState(null, "", view.place || "#home"); location.hash = l; return; }
   if (!["recipe", "edit"].includes(route()[0])) view.place = location.hash;
-  if (route()[0] === "edit" && !history.state?.from) history.replaceState({ from: new URL(e.oldURL).hash || "#home" }, ""); if (location.hash.startsWith("#join-") && signedIn()) return void invitedIn(); flush(); view.moved = true; const now = route()[0]; if (now !== "home") view.folded = !door.is(now); else if (was !== "home" && (!view.folded || !RECIPES.length)) newGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs", "edit"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
-door.onin = (text) => { view.folded = false; history.replaceState(null, "", "#home"); store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); };
+  if (route()[0] === "edit" && !history.state?.from) history.replaceState({ from: new URL(e.oldURL).hash || "#home" }, ""); if (location.hash.startsWith("#join-") && signedIn()) return void invitedIn(); flush(); view.moved = true; const now = route()[0]; if (now !== "home") view.folded = !door.is(now); else if (was !== "home" && (!view.folded || !RECIPES.length)) newGround(); was = now; closeMenu(); $("#dlg").close(); if (!["recipes", "recipe", "theirs", "see", "edit"].includes(route()[0])) { view.filters = {}; $("#q1").value = $("#q2").value = ""; } render(); scrollTo({ top: 0, behavior: "instant" }); });
+door.onin = (text) => { view.folded = false; const link = Object.values(passed)[0]?.link; history.replaceState(null, "", link ? `#see-${link}` : "#home"); store.change((s) => setApp(s, "session", { in: true })); scrollTo({ top: 0, behavior: "instant" }); toast(text); if (link) keepIt(link); };
 // What friends keep, as recipes to look at. It was written by somebody else, so only what a recipe needs comes through, and only in the shape it should have.
 cloud.recipes = (rows) => {
   const docs = new Map(rows.map((r) => [r.id, r.doc || {}])), text = (x, n) => (["string", "number"].includes(typeof x) ? String(x).slice(0, n) : ""), some = docs.get("")?.only, first = docs.has("") ? SEED.map((r) => r.id).filter((id) => !Array.isArray(some) || some.includes(id)) : [];

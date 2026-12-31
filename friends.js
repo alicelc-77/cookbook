@@ -29,7 +29,9 @@ const friendsOf = (state) => [...Object.entries(peopleOf(state)).filter(([, p]) 
 let handed = [];
 // What else is on a friend's cook page: their cookbooks, favourites and friends. It is read when somebody opens it. "more" has recipes in there that they got from others.
 const shelved = {}, onShelf = (p) => (p.example ? EXAMPLE.shelf : shelved[p.uid]), allOf = (f) => { const l = [...f.recipes, ...(onShelf(f)?.more || [])]; return [...l, ...handed.filter((x) => x.r && x.from === f.id && !l.some((r) => r.id === x.r.id)).map((x) => x.r)]; };
-const friendRecipe = (state, id) => { const at = id.indexOf("."), by = (f) => { const r = f && allOf(f).find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; }; return by(visitors[id.slice(0, at)]) || by(friendsOf(state).find((x) => x.id === id.slice(0, at))); }; // what is in a shared cookbook is the newest
+// A recipe that somebody opened with a link: { id, name, face, link, recipes: [it] }, by that id. It doesn't make them friends.
+const passed = {};
+const friendRecipe = (state, id) => { const at = id.indexOf("."), by = (f) => { const r = f && allOf(f).find((x) => x.id === id.slice(at + 1)); return r ? { f, r } : null; }; return by(passed[id.slice(0, at)]) || by(visitors[id.slice(0, at)]) || by(friendsOf(state).find((x) => x.id === id.slice(0, at))); }; // what is in a shared cookbook is the newest
 // A recipe in a shared cookbook that is neither mine nor from my home.
 const guestRecipe = (id) => { for (const f of Object.values(visitors)) { const r = f.recipes.find((x) => x.id === id); if (r) return { f, r }; } return null; };
 const findTheirs = (state, query, filters) => friendsOf(state).flatMap((f) => findRecipes(f.recipes, query, filters).map((r) => ({ f, r })));
