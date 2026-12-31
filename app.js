@@ -1696,7 +1696,8 @@ $(".find").addEventListener("submit", (e) => { e.preventDefault(); const q = $("
 // that match, those of friends too, and the tags. The landing page makes room for it, and on a phone it takes the whole screen.
 const hints = document.createElement("div"); hints.id = "hints"; hints.hidden = true; hints.setAttribute("role", "group"); hints.setAttribute("aria-label", "Search suggestions"); document.body.append(hints);
 let hinted = null; // the field it belongs to
-const searchKey = () => `searches:${cloud.who?.() || store.book || ""}`, searches = () => { try { const x = JSON.parse(kept(searchKey())); return Array.isArray(x) ? x.filter((s) => typeof s === "string") : []; } catch { return []; } };
+const whole = (all) => all.filter((x) => !all.some((y) => plain(y).startsWith(plain(x)) && /^[a-z0-9]/.test(plain(y).slice(plain(x).length)))); // "pepitori" goes when there is "pepitoria"
+const searchKey = () => `searches:${cloud.who?.() || store.book || ""}`, searches = () => { try { const x = JSON.parse(kept(searchKey())); return Array.isArray(x) ? whole(x.filter((s) => typeof s === "string")) : []; } catch { return []; } };
 function keepSearch(q) { q = q.trim().replace(/\s+/g, " ").slice(0, 60); if (q.length > 1 && signedIn()) kept(searchKey(), JSON.stringify([q, ...searches().filter((x) => plain(x) !== plain(q))].slice(0, 6))); }
 // The letters that were typed stand out in the name, whatever accents either of them has.
 function marked(title, words) {
@@ -1720,8 +1721,8 @@ function hintsFor(q) {
 const seeking = (on, up = 0) => { const d = document.documentElement, was = d.classList.contains("rise") || on; d.classList.toggle("seek", on && phone.matches); d.classList.toggle("rise", on && !phone.matches); if (on) d.style.setProperty("--up", `${up}px`); if (was && !phone.matches) { const end = performance.now() + 380, step = () => { placeHints(); if (performance.now() < end) requestAnimationFrame(step); }; step(); } };
 function placeHints() {
   if (hints.hidden || !hinted) return; const s = hints.style, v = window.visualViewport, from = v ? v.offsetTop : 0, end = v ? from + v.height : innerHeight;
-  if (document.documentElement.classList.contains("seek")) { document.documentElement.style.setProperty("--vt", `${from}px`); s.left = "0px"; s.width = "100%"; s.top = `${from}px`; s.height = s.maxHeight = `${end - from}px`; return; }
-  const b = hinted.closest(".search").getBoundingClientRect(); s.height = "";
+  if (document.documentElement.classList.contains("seek")) { document.documentElement.style.setProperty("--vt", `${from}px`); s.left = "0px"; s.width = "100%"; s.top = `${from}px`; const tall = Math.max(innerHeight, screen.height); s.height = s.maxHeight = `${tall}px`; s.paddingBottom = `${tall - (end - from) + 32}px`; return; } // it goes on behind the keyboard, which is see-through
+  const b = hinted.closest(".search").getBoundingClientRect(); s.height = s.paddingBottom = "";
   if (b.bottom < 20 || b.top > end) return hideHints(); s.left = `${b.left}px`; s.width = `${b.width}px`; s.top = `${b.bottom + 10}px`; s.maxHeight = `${Math.max(160, end - b.bottom - 22)}px`;
 }
 function showHints(field) {
@@ -1732,6 +1733,7 @@ function showHints(field) {
 function hideHints() { if (hints.hidden) return; hints.hidden = true; hinted?.setAttribute("aria-expanded", "false"); hinted = null; seeking(false); }
 $(".find").insertAdjacentHTML("afterbegin", `<button type="button" class="quit" aria-label="Close search">${icon("left")}</button>`); $(".find .quit").addEventListener("click", () => { hideHints(); $("#q1").value = ""; document.activeElement?.blur(); });
 const nearField = (el) => !!(hinted?.closest(".find") || hinted?.closest(".search"))?.contains(el);
+const shortAsk = () => { for (const f of [$("#q1"), $("#q2")]) f.placeholder = phone.matches ? "Search recipes" : "Search for recipes, ingredients, categories..."; }; shortAsk(); phone.addEventListener("change", shortAsk);
 for (const f of [$("#q1"), $("#q2")]) {
   f.setAttribute("aria-controls", "hints"); f.setAttribute("aria-expanded", "false"); f.setAttribute("role", "combobox"); f.setAttribute("autocomplete", "off");
   f.addEventListener("click", () => showHints(f)); f.addEventListener("input", () => showHints(f)); f.addEventListener("change", () => { if (f.id === "q2") keepSearch(f.value); });
