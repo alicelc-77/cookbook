@@ -31,6 +31,24 @@ function sourceOf(link) {
   let to = /^https?:\/\//i.test(raw) ? raw : new URL(link).searchParams.get("url") || ""; if (to && !/^https?:\/\//i.test(to)) to = `https://${to}`; // some copy it as it is, some encode it
   try { return /\./.test(new URL(to).hostname) && !isReader(to) ? to : link; } catch { return link; }
 }
+// The player of a video link: where it is, and its shape. Null for any other link. "short" is an address that only leads to the video.
+function playerOf(link) {
+  let u; try { u = new URL(String(link || "").trim()); } catch { return null; } if (!/^https?:$/.test(u.protocol)) return null;
+  const h = u.hostname.toLowerCase().replace(/^(?:www|m|music|mobile|web)\./, ""), p = u.pathname, q = u.searchParams; let x;
+  if (/^(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(h)) {
+    x = h === "youtu.be" ? /^\/([\w-]{11})(?:\/|$)/.exec(p) : /^\/watch\/?$/.test(p) ? /^([\w-]{11})$/.exec(q.get("v") || "") : /^\/(?:shorts|live|embed|v)\/([\w-]{11})(?:\/|$)/.exec(p); if (!x) return null;
+    const t = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(q.get("t") || q.get("start") || ""), at = t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0;
+    return { on: "YouTube", shape: /^\/shorts\//.test(p) ? "tall" : "wide", src: `https://www.youtube-nocookie.com/embed/${x[1]}?playsinline=1&rel=0${at ? `&start=${at}` : ""}` };
+  }
+  if (h === "tiktok.com" && (x = /^\/(?:@[^/]*\/(?:video|photo)|v|player\/v1|embed(?:\/v2)?)\/(\d{8,25})/.exec(p))) return { on: "TikTok", shape: "tall", src: `https://www.tiktok.com/player/v1/${x[1]}?rel=0` };
+  if (/^v[mt]\.tiktok\.com$/.test(h) && p.length > 1 || h === "tiktok.com" && /^\/t\/\w/.test(p)) return { on: "TikTok", shape: "tall", short: true };
+  if (h === "instagram.com" && /^\/share\/(?:reel|p|tv)?\/?\w/.test(p)) return { on: "Instagram", shape: "post", short: true };
+  if (h === "instagram.com" && (x = /^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]{5,40})(?:\/|$)/.exec(p))) return { on: "Instagram", shape: "post", src: `https://www.instagram.com/${x[1] === "reels" ? "reel" : x[1]}/${x[2]}/embed/` };
+  if (/^(?:player\.)?vimeo\.com$/.test(h) && (x = /^\/(?:video\/|channels\/[^/]+\/|groups\/[^/]+\/videos\/)?(\d{5,12})(?:\/([0-9a-f]{6,16}))?(?:\/|$)/.exec(p))) { const key = x[2] || (/^[0-9a-f]{6,16}$/.exec(q.get("h") || "") || [])[0]; return { on: "Vimeo", shape: "wide", src: `https://player.vimeo.com/video/${x[1]}?dnt=1${key ? `&h=${key}` : ""}` }; }
+  if (h === "facebook.com" && (/^\/(?:reel\/\d+|[^/]+\/videos\/(?:[^/]+\/)?\d+)/.test(p) || /^\/watch\/?$/.test(p) && /^\d+$/.test(q.get("v") || ""))) return { on: "Facebook", shape: /^\/reel\//.test(p) ? "tall" : "wide", src: `https://www.facebook.com/plugins/video.php?show_text=false&href=${encodeURIComponent(`https://www.facebook.com${p}${q.get("v") ? `?v=${q.get("v")}` : ""}`)}` };
+  if (u.protocol === "https:" && /\.(?:mp4|webm|m4v|mov)$/i.test(p)) return { on: h, shape: "wide", file: true, src: u.href };
+  return null;
+}
 const readLd = (raw) => { try { return JSON.parse(raw.replace(/^\s*<!--|-->\s*$/g, "").replace(/[\u0000-\u001f]+/g, " ")); } catch { return null; } };
 function fromNode(n) {
   const prep = isoMins(n.prepTime), cook = isoMins(n.cookTime), total = isoMins(n.totalTime);
@@ -108,4 +126,4 @@ function recipesFromPage(html) {
   if (all.length < 2) return [recipeFromPage(html)].filter(Boolean);
   return all.map((r, i) => ({ ...r, title: r.title || `Recipe ${i + 1}` }));
 }
-if (typeof module !== "undefined") module.exports = { recipeFromPage, recipesFromPage, recipeFromText, recipesFromText, sourceOf, isReader };
+if (typeof module !== "undefined") module.exports = { recipeFromPage, recipesFromPage, recipeFromText, recipesFromText, sourceOf, isReader, playerOf };

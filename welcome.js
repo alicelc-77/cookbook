@@ -106,8 +106,8 @@ const door = (() => {
   });
   // The characters take off when the mouse touches them: up, a salto or two in the air, and a soft landing. The ones beside them hop.
   // The browser's own bars take the colour of the page, so that it fills the whole phone.
-  const tint = document.querySelector("meta[name=theme-color]"), hero = document.querySelector("#hero"), paint = () => { const on = [el, hero].find((x) => !x.hidden), c = on ? getComputedStyle(on).getPropertyValue("--bg").trim() : ""; document.documentElement.style.backgroundColor = c; tint.content = c || "#ffffff"; };
-  const seen = new MutationObserver(paint); for (const x of [el, hero]) seen.observe(x, { attributes: true, attributeFilter: ["class", "hidden"] });
+  const tint = document.querySelector("meta[name=theme-color]"), hero = document.querySelector("#hero"), paint = () => { const on = [el, hero].find((x) => !x.hidden), c = on ? getComputedStyle(on).getPropertyValue("--bg").trim() : ""; document.documentElement.style.backgroundColor = c; tint.content = c || (document.documentElement.classList.contains("night") ? "#000000" : "#ffffff"); };
+  const seen = new MutationObserver(paint); for (const x of [el, hero]) seen.observe(x, { attributes: true, attributeFilter: ["class", "hidden"] }); seen.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   // What is really on the screen, for the phones whose own measure leaves out the part under their bar.
   const tall = () => document.documentElement.style.setProperty("--tall", `${innerHeight}px`); tall(); addEventListener("resize", tall);
   // A page that was open while Cook Book got a new version asks for pictures that are gone. It then loads itself again, once.

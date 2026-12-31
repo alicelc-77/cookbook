@@ -16,6 +16,10 @@
     },
     "api/page.js": {
       "maxDuration": 90
+    },
+    "api/recipe.js": {
+      "maxDuration": 30,
+      "includeFiles": "vendor/share/**"
     }
   },
   "crons": [
