@@ -354,7 +354,7 @@ dialog .at{margin-bottom:14px}
 #sheet{display:none}.alone #sheet{display:block;max-width:794px;margin:auto;padding:40px 20px}@page{margin:14mm}
 @media print{body>*:not(#sheet){display:none!important}#sheet,.alone #sheet{display:block;padding:0;max-width:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{height:auto;overflow:visible}}
 /* Sharing a recipe */
-.shot1{max-height:54vh}.shot1 img{width:min(100%,340px);height:auto;margin:auto;border-radius:14px;box-shadow:0 4px 24px #0000001f}.shot1 p{text-align:center;color:var(--soft);padding:60px 0}#ways{flex-wrap:wrap}#ways .link{margin-left:auto}#dlg textarea[readonly]{width:100%;border:1.5px solid var(--line2);border-radius:12px;padding:12px 16px}
+.shot1{max-height:54vh}.shot1 img+img{margin-top:16px}.shot1 img{width:min(100%,340px);height:auto;margin-inline:auto;border-radius:14px;box-shadow:0 4px 24px #0000001f}.shot1 p{text-align:center;color:var(--soft);padding:60px 0}#ways{flex-wrap:wrap}#ways .link{margin-left:auto}#dlg textarea[readonly]{width:100%;border:1.5px solid var(--line2);border-radius:12px;padding:12px 16px}
 .rate{flex-wrap:wrap}.rate .switch{margin-left:18px;color:var(--base-black);font-size:16px}@media(max-width:760px){.rate .switch{margin-left:0}.dietbar.off{background:none;padding:0}}
 /* Tags with a colour */
 .tag[data-c],.tag[data-c]:hover{background:var(--c);border-color:transparent;color:var(--t)}.tag[data-c]:not(.on)::before{display:none}.tag[data-c]:hover{box-shadow:0 0 0 2px var(--base-white),0 0 0 4px var(--base-black)}

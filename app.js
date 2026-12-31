@@ -892,11 +892,12 @@ function cardOf(r, n) {
     steps: r.steps.map((text, k) => ({ text: L.t(text), notes: notes.filter((x) => !whole(x) && +x.step === k).map((x) => L.t(x.text)) })),
   };
 }
-let shot = null; // the picture on show: { id, blob, url }
+let shot = null; // what is on show: { id, blob: the PDF, png: its picture when there is only one page, urls: of the pages }
+const dropShot = () => { shot?.urls.forEach((u) => URL.revokeObjectURL(u)); shot = null; };
 const SENDS = [["photo", "With picture"], ["card", "No picture"], ["text", "Text only"]];
 async function sendDialog(id, as = view.sendAs || "photo") {
-  const [r, n] = printing({ id }), file = (b) => new File([b], fileName(r, "png"), { type: "image/png" }), b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" data-id="${id}">${icon(ic)}${label}</button>`;
-  const kept = $("#dlg").open && $("#dlg #ways"); view.sendAs = as; if (shot) URL.revokeObjectURL(shot.url); shot = null;
+  const [r, n] = printing({ id }), b = (act, ic, label, main) => `<button class="btn ${main ? "" : "light"}" data-act="${act}" data-id="${id}">${icon(ic)}${label}</button>`;
+  const kept = $("#dlg").open && $("#dlg #ways"); view.sendAs = as; dropShot();
   if (!kept) dialog("Share recipe", `${sendBox(id)}<div class="seg sendas" role="group" aria-label="Share it">${SENDS.map(([k, l]) => `<button data-act="sendas" data-id="${id}" data-k="${k}">${l}</button>`).join("")}</div><div class="paper shot1"></div><div class="bar" id="ways"></div>`);
   for (const x of document.querySelectorAll("#dlg .sendas button")) x.setAttribute("aria-pressed", x.dataset.k === as);
   const box = $("#dlg .shot1"), here = () => box.isConnected && view.sendAs === as && $("#dlg").open; box.scrollTop = 0;
@@ -905,14 +906,15 @@ async function sendDialog(id, as = view.sendAs || "photo") {
     const direct = !framed && navigator.share; box.removeAttribute("aria-busy"); box.innerHTML = `<div class="astext" tabindex="0" role="region" aria-label="Recipe as text">${esc(recipeText(r, n))}</div>`;
     return ways(`${direct ? b("sendtext", "share", "Share text", true) : ""}${b("copyrecipe", "copy", "Copy text", !direct)}`);
   }
-  if (!$("img", box)) box.innerHTML = "<p>Making the picture…</p>"; box.setAttribute("aria-busy", "true"); // the picture before stays until the new one is there
-  let blob, lost = false; try { blob = await recipePicture({ ...cardOf(r, n), ...(as === "card" ? { photo: null } : {}), lost: () => { lost = true; } }); } catch (e) { console.error("picture", e); blob = null; }
+  if (!$("img", box)) box.innerHTML = "<p>Making the pages…</p>"; box.setAttribute("aria-busy", "true"); // the picture before stays until the new one is there
+  let pages, blob, lost = false; try { pages = await recipePages({ ...cardOf(r, n), ...(as === "card" ? { photo: null } : {}), lost: () => { lost = true; } }); blob = await recipePdf(pages, r.title); } catch (e) { console.error("picture", e); blob = null; }
   if (!here()) return; box.removeAttribute("aria-busy");
-  if (!blob) { box.innerHTML = "<p>The picture could not be made here. You can still share the recipe as text.</p>"; return ways(""); }
-  shot = { id, blob, url: URL.createObjectURL(blob) }; box.innerHTML = `<img src="${shot.url}" alt="Picture of ${esc(r.title)}">`; if (lost) toast("That site doesn't share its photo, so your character took its place");
-  const direct = !framed && navigator.canShare?.({ files: [file(blob)] });
-  ways(`${direct ? b("sendshot", "share", "Share", true) : ""}${b("copyshot", "copy", "Copy", !direct)}${b("saveshot", "down", "Save")}`);
+  if (!blob) { box.innerHTML = "<p>The PDF could not be made here. You can still share the recipe as text.</p>"; return ways(""); }
+  shot = { id, blob, png: pages[0].png, urls: pages.map((p) => URL.createObjectURL(p.jpeg)) }; box.innerHTML = shot.urls.map((u, k) => `<img src="${u}" alt="${esc(r.title)}${pages.length > 1 ? `, page ${k + 1} of ${pages.length}` : ""}">`).join(""); if (lost) toast("That site doesn't share its photo, so your character took its place");
+  const direct = !framed && navigator.canShare?.({ files: [pdfOf(r)] });
+  ways(`${direct ? b("sendshot", "share", "Share PDF", true) : ""}${b("saveshot", "down", "Save PDF", !direct)}${shot.png ? b("copyshot", "copy", "Copy picture") : ""}`);
 }
+const pdfOf = (r) => new File([shot.blob], fileName(r, "pdf"), { type: "application/pdf" });
 const fileName = (r, end) => `${plain(r.title).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "recipe"}.${end}`;
 
 function noteDialog(r, note, step) {
@@ -1396,13 +1398,13 @@ const acts = {
   },
   sendas(d) { if (d.k !== view.sendAs) sendDialog(d.id, d.k); },
   async sendtext(d) { const [r, n] = printing(d); try { await navigator.share({ title: r.title, text: recipeText(r, n) }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Copy the text instead."); } },
-  async sendshot(d) { const r = anyRecipe(d.id); try { await navigator.share({ files: [new File([shot.blob], fileName(r, "png"), { type: "image/png" })], title: r.title }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Save the picture instead."); } },
-  async copyshot() { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shot.blob })]); toast("Picture copied. Paste it in any chat."); } catch { toast("This browser can't copy pictures. Save it instead."); } },
+  async sendshot(d) { const r = anyRecipe(d.id); try { await navigator.share({ files: [pdfOf(r)], title: r.title }); $("#dlg").close(); } catch (e) { if (e.name !== "AbortError") toast("Sharing didn't work here. Save the PDF instead."); } },
+  async copyshot() { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": shot.png })]); toast("Picture copied. Paste it in any chat."); } catch { toast("This browser can't copy pictures. Save it instead."); } },
   async saveshot(d) {
-    const name = fileName(anyRecipe(d.id), "png");
-    if (!framed) { const a = document.createElement("a"); a.href = shot.url; a.download = name; a.click(); return; }
+    const name = fileName(anyRecipe(d.id), "pdf");
+    if (!framed) { const a = document.createElement("a"); a.href = URL.createObjectURL(shot.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return; }
     const saver = await window.claude?.use?.("downloads").catch(() => null); if (!saver) { toast("This view can't save files. Open the app in a browser."); return; }
-    try { await saver.save({ filename: name, data: shot.blob }); toast("Picture saved"); } catch (e) { if (e?.code !== "declined") toast("The picture could not be saved here."); }
+    try { await saver.save({ filename: name, data: shot.blob }); toast("PDF saved"); } catch (e) { if (e?.code !== "declined") toast("The PDF could not be saved here."); }
   },
   async copyrecipe(d) { const [r, n] = printing(d), text = recipeText(r, n); try { await navigator.clipboard.writeText(text); toast("Recipe copied"); } catch { dialog("Copy the recipe", `<textarea rows="14" readonly aria-label="Recipe">${esc(text)}</textarea>`); $("#dlg textarea").select(); } },
   lighten(d) { const on = store.state.user[d.id]?.lighter || [], has = on.includes(d.k); store.change((s) => setUser(s, d.id, { lighter: has ? on.filter((k) => k !== d.k) : [...on, d.k] })); toast(has ? "Back to the original" : "The ingredients and directions are updated"); },
