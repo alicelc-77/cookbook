@@ -103,7 +103,8 @@ function applyChanges() {
   for (const [id] of added) if (!recipe(id)) RECIPES.push(rec({ id, title: "Untitled", source: "website", made: true, tags: { occasion: [], theme: [], diet: [], level: [], dish: [] } }));
   for (const r of RECIPES) {
     r.base ??= metricRecipe(r); const mine = store.state.user[r.id] || {};
-    Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image) r.image = mine.image; if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your picture") : "your own notes"; r.by = mine.by; r.of = mine.of;
+    Object.assign(r, edited(r.base, mine.edit, FOODS)); r.got = mine.got; if (mine.image && !/^assets\//.test(mine.image)) r.image = mine.image; // the photos the first recipes came with are gone
+    if (r.made) r.from = r.link || mine.by ? null : mine.photo ? (mine.film ? "your video" : "your picture") : "your own notes"; r.by = mine.by; r.of = mine.of;
     const guess = !mine.tags || mine.hints ? quietTags({ ...r, tags: r.base.tags }) : null, t = sorted(mine.tags || guess.show); r.quiet = guess && allowed(guess.quiet); if (mine.tags) for (const g in r.quiet) if (t[g]?.length) delete r.quiet[g]; for (const g in GROUPS) t[g] ??= [];
     if (!mine.tags) for (const [x, g] of Object.entries(homes())) if (x.length > 3 && !t[g].includes(x) && !Object.values(TAGS).flat().includes(x) && plain(r.title).includes(plain(x))) t[g].push(x); // your tags find new recipes by title
     r.hidden = Object.entries(t).flatMap(([g, ts]) => ts.filter((x) => !staying(g, [x]).length)); for (const g in t) t[g] = staying(g, t[g]); if (t.level.length > 1) t.level = t.level.slice(-1); t.theme.forEach(colourTag); r.tags = t;
@@ -594,7 +595,7 @@ const tagField = (id) => { const now = tagsNow(id); return `<div class="fill tag
 const paintTags = (id) => { const f = $(".tagsof"); if (f?.dataset.id === id) f.outerHTML = tagField(id); };
 // The photo in the edit page. What is picked waits there until the recipe is saved.
 const shots = {}; // recipe: a new photo, or "" to take the old one away
-const photoField = (id, why = "") => { const r = recipe(id), mine = store.state.user[id]?.image, now = shots[id] ?? r.image ?? "", none = shots[id] === "" ? r.base.image : now;
+const photoField = (id, why = "") => { const r = recipe(id), mine = !/^assets\//.test(store.state.user[id]?.image) && store.state.user[id]?.image, now = shots[id] ?? r.image ?? "", none = shots[id] === "" ? r.base.image : now;
   // The whole box is the button. A picture can also be dropped on it or pasted.
   return `<div class="fill photof" data-id="${esc(id)}" role="group" aria-label="Photo"><b>Photo</b><div class="pf ${none ? "has" : ""}"><label>${none ? pic({ ...r, image: none }) : ""}<span class="pf1">${icon("camera")}<span>${none ? "Change" : "Add a photo"}</span></span><input type="file" accept="image/*,.heic" data-photo="${esc(id)}" aria-label="${none ? "Change the photo" : "Add a photo"}"></label>${shots[id] || (shots[id] == null && mine) ? `<button type="button" class="round" data-act="nophoto" data-id="${esc(id)}" aria-label="Remove the photo" title="Remove">${icon("x")}</button>` : ""}</div><p class="oops" role="alert">${why}</p></div>`; };
 const newPhotoField = (id, why) => { const f = $(".photof"); if (f?.dataset.id === id) f.outerHTML = photoField(id, why); };
