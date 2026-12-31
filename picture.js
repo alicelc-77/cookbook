@@ -1,8 +1,8 @@
 // The picture people send when they share a recipe: the recipe as the app shows it on a phone, drawn on a canvas so that
 // it comes out the same in every browser. "card" holds what to draw; nothing here reads or changes what is saved.
-// A chat app shrinks one tall picture until nobody can read it, so a long recipe becomes several pages and all of them go in one PDF.
-const PICTURE = { width: 540, margin: 30, scale: 3, tallest: 1160 };
-async function recipePages(card) {
+// A chat app shrinks one tall picture until nobody can read it, so it goes in a PDF, as one page that is as long as the recipe.
+const PICTURE = { width: 540, margin: 30, scale: 3, tallest: 1500 };
+async function recipePage(card) {
   const { width: W, margin: M, scale, tallest } = PICTURE, inner = W - 2 * M, css = getComputedStyle(document.documentElement);
   const colour = (c) => { const v = /var\((--[\w-]+)\)/.exec(c); return v ? css.getPropertyValue(v[1]).trim() : c; };
   const font = (size, weight = 400) => `${weight} ${size}px "Baloo Bhaijaan 2", system-ui, sans-serif`;
@@ -14,7 +14,7 @@ async function recipePages(card) {
   if (card.photo && !photo && card.spare) { photo = await load(card.spare[0]); card = { ...card, ground: card.spare[1] }; card.lost?.(); }
   const ink = "#000", soft = colour("var(--soft)"), line = colour("var(--line)"), orange = colour("var(--orange-500)"), purple = colour("var(--neon-purple-600)"), lime = colour("var(--neon-green-500)");
   const pen = document.createElement("canvas").getContext("2d"), todo = [], said = [], cuts = [], draw = (fn) => todo.push(fn); let y = 0;
-  const cut = (gap = 0) => { cuts.push({ to: y, n: todo.length, from: y + gap }); y += gap; }; // a page may end here, and the next one starts after the gap
+  const cut = (gap = 0) => { cuts.push(y + gap / 2); y += gap; };
   const box = (c, x, top, w, h, r, fill, stroke, dash) => { c.beginPath(); c.roundRect(x, top, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); } };
   const contain = (c, img, x, top, w, h) => { const k = Math.min(w / img.width, h / img.height); c.drawImage(img, x + (w - img.width * k) / 2, top + (h - img.height * k) / 2, img.width * k, img.height * k); };
   // Writes pieces of text one after another and breaks the lines between words. Gives the lines back as [x, y, width].
@@ -59,46 +59,33 @@ async function recipePages(card) {
     for (const [k, [head, how]] of card.tips.entries()) { if (k) cut(); const top = y, first = todo.length; y += 12; write([{ text: `${head}. `, weight: 700 }, { text: how }], M + 18, inner - 36, 17, 25); y += 10; const h = y - top; todo.splice(first, 0, (c) => box(c, M, top, inner, h, 16, colour("var(--neon-purple-50)"), colour("var(--neon-purple-100)"))); y += 12; }
     card.steps.forEach((s, k) => { if (k || card.tips.length) cut(); const top = y; draw((c) => { c.font = font(28, 800); c.fillStyle = orange; c.fillText(String(k + 1), M, top + 22); }); write([{ text: s.text }], M + 42, inner - 42, 19, 27); for (const text of s.notes) { y += 4; note(text, M + 42, inner - 42); } y += 16; });
   }
-  cuts.push({ to: y, n: todo.length });
+  y += 14; if (logo) { const top = y; draw((c) => contain(c, logo, W / 2 - 50, top, 100, 64)); y += 64; } y += 28;
 
-  // Every page is as tall as the others, and only as tall as it takes to need no more pages than that.
-  const HEAD = 78, FOOT = 112, split = (high) => {
-    const pages = []; let from = 0, n = 0, k = 0;
-    while (k < cuts.length) { const room = high - FOOT - (pages.length ? HEAD : 0); let at = k; while (at + 1 < cuts.length && cuts[at + 1].to - from <= room) at++; pages.push({ from, to: cuts[at].to, n, end: cuts[at].n }); from = cuts[at].from; n = cuts[at].n; k = at + 1; }
-    return pages;
-  };
-  const tall1 = (p, k) => p.to - p.from + FOOT + (k ? HEAD : 0), few = split(tallest).length; let high = tallest;
-  if (few > 1) while (high > 700 && split(high - 20).length === few) high -= 20;
-  const pages = split(high); high = few > 1 ? Math.max(high, ...pages.map(tall1)) : tall1(pages[0], 0); // a step that is taller than a page makes them all taller
-  const name = () => { pen.font = font(18, 800); let t = card.title; if (pen.measureText(t).width <= inner) return t; while (t && pen.measureText(`${t}…`).width > inner) t = t.slice(0, -1); return `${t.trim()}…`; };
-  const out = [];
-  for (const [k, p] of pages.entries()) {
-    const canvas = document.createElement("canvas"); canvas.width = W * scale; canvas.height = Math.round(high * scale);
-    const c = canvas.getContext("2d"); c.scale(scale, scale); c.fillStyle = "#fff"; c.fillRect(0, 0, W, high); said.length = 0; const down = (k ? HEAD : 0) - p.from;
-    c.save(); c.translate(0, down); for (const fn of todo.slice(p.n, p.end)) fn(c); c.restore(); const text = said.map((x) => ({ ...x, y: x.y + down }));
-    if (k) { c.font = font(18, 800); c.fillStyle = ink; c.fillText(name(), M, 44); c.fillStyle = line; c.fillRect(M, 60, inner, 1); }
-    if (logo) contain(c, logo, W / 2 - 50, high - 84, 100, 64);
-    if (pages.length > 1) { const t = `${k + 1}/${pages.length}`; c.font = font(17, 700); c.fillStyle = soft; c.fillText(t, W - M - c.measureText(t).width, high - 42); }
+  // Phones can't draw very tall pictures, so a long page is drawn in strips that lie against each other. Each ends between two lines.
+  const high = Math.ceil(y), tops = [0]; for (const [k, at] of cuts.entries()) if ((cuts[k + 1] ?? high) - tops.at(-1) > tallest) tops.push(Math.round(at));
+  const strips = []; let text = [], png = null;
+  for (const [k, top] of tops.entries()) {
+    const until = tops[k + 1] ? tops[k + 1] + 2 : high, canvas = document.createElement("canvas"); canvas.width = W * scale; canvas.height = (until - top) * scale; // the 2 more lie under the next strip, so that no line shows between them
+    const c = canvas.getContext("2d"); c.scale(scale, scale); c.fillStyle = "#fff"; c.fillRect(0, 0, W, until - top); c.translate(0, -top); said.length = 0; for (const fn of todo) fn(c); text = [...said];
     const blob = (type) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), type, 0.93));
-    out.push({ width: canvas.width, height: canvas.height, wide: W, high, text, jpeg: await blob("image/jpeg"), png: pages.length > 1 ? null : await blob("image/png") }); canvas.width = canvas.height = 0; // phones don't have the memory to keep them
+    strips.push({ top, high: until - top, width: canvas.width, height: canvas.height, jpeg: await blob("image/jpeg") }); if (tops.length === 1) png = await blob("image/png"); canvas.width = canvas.height = 0; // phones don't have the memory to keep them
   }
-  return out;
+  return { wide: W, high, strips, text, png };
 }
-// The pages as one PDF. The words lie on top of each picture without being seen, so that they can be selected and found.
-async function recipePdf(pages, title) {
+// The page as a PDF. The words lie on top of the picture without being seen, so that they can be selected and found.
+async function recipePdf(page, title) {
   const bytes = new TextEncoder(), parts = [], at = []; let size = 0;
   const put = (x) => { const b = typeof x === "string" ? bytes.encode(x) : x; parts.push(b); size += b.length; }, object = (n, ...xs) => { at[n] = size; put(`${n} 0 obj\n`); xs.forEach(put); put("\nendobj\n"); };
   const HIGH = { "€": 128, "…": 133, "Œ": 140, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "œ": 156 }, hex = (t) => [...t.normalize("NFC")].map((c) => { const n = HIGH[c] || c.codePointAt(0); return (n > 255 ? 63 : n).toString(16).padStart(2, "0"); }).join("");
-  const k = 0.75, two = (n) => Math.round(n * 100) / 100, first = (n) => 5 + n * 3, wide16 = [...title].map((c) => [...Array(c.length).keys()].map((n) => c.charCodeAt(n).toString(16).padStart(4, "0")).join("")).join("");
+  const k = 0.75, two = (n) => Math.round(n * 100) / 100, w = two(page.wide * k), h = two(page.high * k), wide16 = [...title].map((c) => [...Array(c.length).keys()].map((n) => c.charCodeAt(n).toString(16).padStart(4, "0")).join("")).join("");
   put("%PDF-1.4\n%"); put(new Uint8Array([226, 227, 207, 211, 10]));
-  object(1, "<< /Type /Catalog /Pages 2 0 R >>"); object(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, n) => `${first(n)} 0 R`).join(" ")}] >>`);
+  object(1, "<< /Type /Catalog /Pages 2 0 R >>"); object(2, "<< /Type /Pages /Count 1 /Kids [5 0 R] >>");
   object(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); object(4, `<< /Title <feff${wide16}> /Creator (Cook Book) >>`);
-  for (const [n, p] of pages.entries()) {
-    const w = two(p.wide * k), h = two(p.high * k), jpeg = new Uint8Array(await p.jpeg.arrayBuffer()), words = `q ${w} 0 0 ${h} 0 0 cm /P Do Q BT 3 Tr ${p.text.map((t) => `/F ${two(t.size * k)} Tf 1 0 0 1 ${two(t.x * k)} ${two((p.high - t.y) * k)} Tm <${hex(`${t.text} `)}> Tj`).join("\n")} ET`;
-    object(first(n), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${first(n) + 1} 0 R /Resources << /Font << /F 3 0 R >> /XObject << /P ${first(n) + 2} 0 R >> >> >>`);
-    object(first(n) + 1, `<< /Length ${words.length} >>\nstream\n${words}\nendstream`);
-    object(first(n) + 2, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, "\nendstream");
-  }
+  const pictures = page.strips.map((p, n) => `q ${w} 0 0 ${two(p.high * k)} 0 ${two((page.high - p.top - p.high) * k)} cm /P${n} Do Q`).join("\n");
+  const words = `${pictures}\nBT 3 Tr ${page.text.map((t) => `/F ${two(t.size * k)} Tf 1 0 0 1 ${two(t.x * k)} ${two((page.high - t.y) * k)} Tm <${hex(`${t.text} `)}> Tj`).join("\n")} ET`;
+  object(5, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents 6 0 R /Resources << /Font << /F 3 0 R >> /XObject << ${page.strips.map((_, n) => `/P${n} ${7 + n} 0 R`).join(" ")} >> >> >>`);
+  object(6, `<< /Length ${words.length} >>\nstream\n${words}\nendstream`);
+  for (const [n, p] of page.strips.entries()) { const jpeg = new Uint8Array(await p.jpeg.arrayBuffer()); object(7 + n, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, "\nendstream"); }
   const start = size, all = at.length; put(`xref\n0 ${all}\n0000000000 65535 f \n${at.slice(1).map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${all} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${start}\n%%EOF\n`);
   return new Blob(parts, { type: "application/pdf" });
 }

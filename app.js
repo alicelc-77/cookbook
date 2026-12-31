@@ -892,7 +892,7 @@ function cardOf(r, n) {
     steps: r.steps.map((text, k) => ({ text: L.t(text), notes: notes.filter((x) => !whole(x) && +x.step === k).map((x) => L.t(x.text)) })),
   };
 }
-let shot = null; // what is on show: { id, blob: the PDF, png: its picture when there is only one page, urls: of the pages }
+let shot = null; // what is on show: { id, blob: the PDF, png: its picture when it isn't long, urls: of the strips it is drawn in }
 const dropShot = () => { shot?.urls.forEach((u) => URL.revokeObjectURL(u)); shot = null; };
 const SENDS = [["photo", "With picture"], ["card", "No picture"], ["text", "Text only"]];
 async function sendDialog(id, as = view.sendAs || "photo") {
@@ -906,11 +906,11 @@ async function sendDialog(id, as = view.sendAs || "photo") {
     const direct = !framed && navigator.share; box.removeAttribute("aria-busy"); box.innerHTML = `<div class="astext" tabindex="0" role="region" aria-label="Recipe as text">${esc(recipeText(r, n))}</div>`;
     return ways(`${direct ? b("sendtext", "share", "Share text", true) : ""}${b("copyrecipe", "copy", "Copy text", !direct)}`);
   }
-  if (!$("img", box)) box.innerHTML = "<p>Making the pages…</p>"; box.setAttribute("aria-busy", "true"); // the picture before stays until the new one is there
-  let pages, blob, lost = false; try { pages = await recipePages({ ...cardOf(r, n), ...(as === "card" ? { photo: null } : {}), lost: () => { lost = true; } }); blob = await recipePdf(pages, r.title); } catch (e) { console.error("picture", e); blob = null; }
+  if (!$("img", box)) box.innerHTML = "<p>Making the PDF…</p>"; box.setAttribute("aria-busy", "true"); // the picture before stays until the new one is there
+  let page, blob, lost = false; try { page = await recipePage({ ...cardOf(r, n), ...(as === "card" ? { photo: null } : {}), lost: () => { lost = true; } }); blob = await recipePdf(page, r.title); } catch (e) { console.error("picture", e); blob = null; }
   if (!here()) return; box.removeAttribute("aria-busy");
   if (!blob) { box.innerHTML = "<p>The PDF could not be made here. You can still share the recipe as text.</p>"; return ways(""); }
-  shot = { id, blob, png: pages[0].png, urls: pages.map((p) => URL.createObjectURL(p.jpeg)) }; box.innerHTML = shot.urls.map((u, k) => `<img src="${u}" alt="${esc(r.title)}${pages.length > 1 ? `, page ${k + 1} of ${pages.length}` : ""}">`).join(""); if (lost) toast("That site doesn't share its photo, so your character took its place");
+  shot = { id, blob, png: page.png, urls: page.strips.map((p) => URL.createObjectURL(p.jpeg)) }; box.innerHTML = `<div class="onepage" role="img" aria-label="${esc(r.title)}">${shot.urls.map((u) => `<img src="${u}" alt="">`).join("")}</div>`; if (lost) toast("That site doesn't share its photo, so your character took its place");
   const direct = !framed && navigator.canShare?.({ files: [pdfOf(r)] });
   ways(`${direct ? b("sendshot", "share", "Share PDF", true) : ""}${b("saveshot", "down", "Save PDF", !direct)}${shot.png ? b("copyshot", "copy", "Copy picture") : ""}`);
 }
